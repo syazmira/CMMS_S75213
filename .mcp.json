@@ -1,0 +1,18 @@
+{
+    "mcpServers": {
+        "laravel-boost": {
+            "command": "/home/syazmira/.local/php/php",
+            "args": [
+                "/home/syazmira/Laravel_/CMMS_S75213/artisan",
+                "boost:mcp"
+            ]
+        },
+        "playwright": {
+            "command": "npx",
+            "args": [
+                "-y",
+                "@playwright/mcp@latest"
+            ]
+        }
+    }
+}
