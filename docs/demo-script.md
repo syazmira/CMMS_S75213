@@ -69,7 +69,7 @@ Use the seeded **in progress** order (WO-3, PLN-004) or create a fresh one.
 
 ## Part 3 — Engineering evidence (3 minutes)
 
-1. **Tests (1 min).** Show `php artisan test --compact`: 38 tests, 165 assertions.
+1. **Tests (1 min).** Show `php artisan test --compact`: 46 tests, 196 assertions.
    Name the boundary tests and the lifecycle test; mention that PostgreSQL execution is
    the remaining gate.
 2. **Database and constraints (1 min).** Show the partial index, the baseline check and
@@ -95,4 +95,4 @@ Use the seeded **in progress** order (WO-3, PLN-004) or create a fresh one.
 - `docs/evidence/phpunit-2026-11-26.txt` — full suite result.
 - `docs/evidence/http-smoke-2026-11-26.txt` — page and CSV responses.
 - `docs/testing.md` — TC01–TC20 with expected/observed results.
-- `docs/ai-decisions/` — six decision records.
+- `docs/ai-decisions/` — seven decision records.

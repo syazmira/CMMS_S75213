@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\DueStatus;
+use App\Models\Asset;
 use App\Models\MaintenancePlan;
 use App\Models\User;
 use App\Services\DashboardMetrics;
@@ -41,7 +42,9 @@ class DueCalculationTest extends TestCase
         $calculator = app(MaintenanceDueCalculator::class);
 
         $this->assertSame(DueStatus::NotDue, $calculator->calculate($plan, currentHours: '1449.00')->status);
+        $this->assertSame(DueStatus::NotDue, $calculator->calculate($plan, currentHours: '1449.99')->status);
         $this->assertSame(DueStatus::Due, $calculator->calculate($plan, currentHours: '1450.00')->status);
+        $this->assertSame(DueStatus::Overdue, $calculator->calculate($plan, currentHours: '1450.01')->status);
         $this->assertSame(DueStatus::Overdue, $calculator->calculate($plan, currentHours: '1451.00')->status);
     }
 
@@ -112,29 +115,51 @@ class DueCalculationTest extends TestCase
     public function test_dual_plan_activation_is_rejected_when_a_baseline_is_missing(): void
     {
         $chief = User::factory()->chiefEngineer()->create();
-        $plan = MaintenancePlan::factory()->dual(30, '250.00')->create([
-            'last_completed_hours' => null,
-            'is_active' => false,
-        ]);
+        $asset = Asset::factory()->create();
 
         $this->actingAs($chief)
-            ->patch(route('plans.update', $plan), [
-                'asset_id' => $plan->asset_id,
-                'code' => $plan->code,
-                'title' => $plan->title,
-                'task_description' => $plan->task_description,
+            ->post(route('plans.store'), [
+                'asset_id' => $asset->id,
+                'code' => 'PLN-TC08',
+                'title' => 'Dual plan missing a baseline',
+                'task_description' => 'Synthetic teaching scenario.',
                 'trigger_type' => 'dual',
                 'interval_days' => 30,
                 'interval_hours' => '250',
-                'last_completed_on' => $plan->last_completed_on->toDateString(),
+                'last_completed_on' => '2026-10-01',
                 'last_completed_hours' => '',
                 'is_active' => '1',
             ])
             ->assertSessionHasErrors('last_completed_hours');
 
-        $plan->refresh();
-        $this->assertFalse($plan->is_active);
-        $this->assertNull($plan->last_completed_hours);
+        $this->assertDatabaseMissing('maintenance_plans', ['code' => 'PLN-TC08']);
+    }
+
+    public function test_missing_calendar_baseline_marks_the_plan_incomplete(): void
+    {
+        $plan = MaintenancePlan::factory()->calendar(30)->make([
+            'last_completed_on' => null,
+        ]);
+
+        $result = app(MaintenanceDueCalculator::class)->calculate($plan);
+
+        $this->assertSame(DueStatus::Incomplete, $result->status);
+        $this->assertTrue($result->calendarIncomplete);
+        $this->assertStringContainsString('Calendar baseline is missing', $result->reason());
+    }
+
+    public function test_dual_plan_with_missing_calendar_baseline_still_reports_reached_hours(): void
+    {
+        $plan = MaintenancePlan::factory()->dual(30, '250.00')->make([
+            'last_completed_on' => null,
+            'last_completed_hours' => '1200.00',
+        ]);
+
+        $result = app(MaintenanceDueCalculator::class)->calculate($plan, currentHours: '1450.00');
+
+        $this->assertSame(DueStatus::Due, $result->status);
+        $this->assertTrue($result->calendarIncomplete);
+        $this->assertTrue($result->hoursDue);
     }
 
     public function test_calendar_status_is_preserved_when_dual_plan_has_no_meter_reading(): void

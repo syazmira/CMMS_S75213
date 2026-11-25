@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\SpareMovementType;
 use App\Models\Asset;
 use App\Models\MaintenancePlan;
 use App\Models\MeterReading;
@@ -72,6 +73,106 @@ class StockAndMeterTest extends TestCase
 
         $this->assertSame('8.00', $spare->refresh()->quantity);
         $this->assertSame(1, $spare->movements()->count());
+    }
+
+    public function test_reusing_an_idempotency_key_for_a_different_issue_is_rejected(): void
+    {
+        $chief = User::factory()->chiefEngineer()->create();
+        $plan = MaintenancePlan::factory()->calendar(30)->create();
+        $workOrder = app(WorkOrderWorkflow::class)->open($plan, $chief);
+        $spare = SpareItem::factory()->create(['quantity' => '10.00']);
+
+        $this->actingAs($chief)
+            ->post(route('spares.issue', $spare), [
+                'work_order_id' => $workOrder->id,
+                'quantity' => '2',
+                'idempotency_key' => 'reused-key',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($chief)
+            ->post(route('spares.issue', $spare), [
+                'work_order_id' => $workOrder->id,
+                'quantity' => '3',
+                'idempotency_key' => 'reused-key',
+            ])
+            ->assertSessionHasErrors('spare');
+
+        $this->assertSame('8.00', $spare->refresh()->quantity);
+        $this->assertSame(1, $spare->movements()->count());
+    }
+
+    public function test_receipt_increases_stock_and_records_a_positive_movement(): void
+    {
+        $chief = User::factory()->chiefEngineer()->create();
+        $spare = SpareItem::factory()->create(['quantity' => '4.00']);
+
+        $this->actingAs($chief)
+            ->post(route('spares.receive', $spare), [
+                'quantity' => '6',
+                'note' => 'Delivery from bonded store.',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('10.00', $spare->refresh()->quantity);
+
+        $movement = $spare->movements()->sole();
+        $this->assertSame('6.00', $movement->quantity_delta);
+        $this->assertSame(SpareMovementType::Receipt, $movement->movement_type);
+    }
+
+    public function test_correction_records_the_delta_and_explains_the_change(): void
+    {
+        $chief = User::factory()->chiefEngineer()->create();
+        $spare = SpareItem::factory()->create(['quantity' => '10.00']);
+
+        $this->actingAs($chief)
+            ->post(route('spares.correct', $spare), [
+                'quantity' => '7',
+                'reason' => 'Stock count correction after audit.',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('7.00', $spare->refresh()->quantity);
+
+        $movement = $spare->movements()->sole();
+        $this->assertSame('-3.00', $movement->quantity_delta);
+        $this->assertSame(SpareMovementType::Correction, $movement->movement_type);
+    }
+
+    public function test_correction_requires_a_reason_and_leaves_stock_unchanged(): void
+    {
+        $chief = User::factory()->chiefEngineer()->create();
+        $spare = SpareItem::factory()->create(['quantity' => '10.00']);
+
+        $this->actingAs($chief)
+            ->post(route('spares.correct', $spare), [
+                'quantity' => '7',
+                'reason' => '',
+            ])
+            ->assertSessionHasErrors('reason');
+
+        $this->assertSame('10.00', $spare->refresh()->quantity);
+        $this->assertSame(0, $spare->movements()->count());
+    }
+
+    public function test_viewer_cannot_issue_spares(): void
+    {
+        $chief = User::factory()->chiefEngineer()->create();
+        $viewer = User::factory()->viewer()->create();
+        $plan = MaintenancePlan::factory()->calendar(30)->create();
+        $workOrder = app(WorkOrderWorkflow::class)->open($plan, $chief);
+        $spare = SpareItem::factory()->create(['quantity' => '10.00']);
+
+        $this->actingAs($viewer)
+            ->post(route('spares.issue', $spare), [
+                'work_order_id' => $workOrder->id,
+                'quantity' => '1',
+            ])
+            ->assertForbidden();
+
+        $this->assertSame('10.00', $spare->refresh()->quantity);
+        $this->assertSame(0, $spare->movements()->count());
     }
 
     public function test_technician_cannot_issue_spares_against_an_unassigned_work_order(): void

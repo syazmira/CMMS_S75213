@@ -123,9 +123,14 @@ Tests are organised by behaviour:
 - `tests/Feature/AuthenticationTest.php` — login, logout, rate limiting.
 - `tests/Feature/ReportingTest.php` — CSV exports and dashboard reconciliation.
 
-`phpunit.xml` currently defaults to an in-memory SQLite database for fast local runs.
-The release gate is to run the same suite against PostgreSQL `cmms_test`; see
-`docs/testing.md` for the switch and the current verification status.
+`phpunit.xml` defaults to an in-memory SQLite database for fast local runs.
+`phpunit.pgsql.xml` runs the identical suite against PostgreSQL `cmms_test`:
+
+```bash
+docker compose exec app php artisan test --configuration=phpunit.pgsql.xml --compact
+```
+
+See `docs/testing.md` for the current verification status.
 
 ## Backup and restore
 

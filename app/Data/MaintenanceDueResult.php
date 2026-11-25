@@ -19,6 +19,7 @@ final readonly class MaintenanceDueResult
         public ?string $currentHours = null,
         public bool $calendarDue = false,
         public bool $calendarOverdue = false,
+        public bool $calendarIncomplete = false,
         public bool $hoursDue = false,
         public bool $hoursOverdue = false,
         public bool $hoursIncomplete = false,

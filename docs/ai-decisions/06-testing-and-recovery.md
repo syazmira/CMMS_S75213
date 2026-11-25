@@ -54,6 +54,6 @@ the UI and the history export use the `WO-{id}` label.
 
 ## Verification
 
-Final recorded run: **38 tests, 38 passed, 165 assertions** (`php artisan test --compact`,
+Final recorded run: **46 tests, 46 passed, 196 assertions** (`php artisan test --compact`,
 2026-11-26). Recovery (backup restore) could not be executed without Docker; the scripts
 and the verification steps are prepared and the gap is recorded, not hidden.

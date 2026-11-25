@@ -28,28 +28,24 @@ php artisan test --compact --filter=boundaries
 vendor/bin/pint --dirty --format agent
 ```
 
-### Switching the suite to PostgreSQL
+### Running the suite against PostgreSQL
 
-Set the test connection in `phpunit.xml` (or a local `phpunit.xml` overlay):
-
-```xml
-<env name="DB_CONNECTION" value="pgsql"/>
-<env name="DB_HOST" value="db"/>
-<env name="DB_PORT" value="5432"/>
-<env name="DB_DATABASE" value="cmms_test"/>
-<env name="DB_USERNAME" value="cmms"/>
-<env name="DB_PASSWORD" value="..."/>
-```
-
-Run inside the Compose app container so `db` resolves:
+The default `phpunit.xml` stays on in-memory SQLite so a quick local run does not need a
+database container. PostgreSQL evidence uses the separate configuration
+`phpunit.pgsql.xml`, which targets `cmms_test` and takes the password from the app
+container's environment:
 
 ```bash
-docker compose exec app php artisan test --compact
+docker compose exec app php artisan test --configuration=phpunit.pgsql.xml --compact
 ```
+
+Run it inside the Compose app container so the `db` hostname resolves. `RefreshDatabase`
+recreates the schema in `cmms_test`; it never touches the development `cmms` database.
+Do not point this configuration at the development database.
 
 ## Summary of the recorded run
 
-- 38 tests, 38 passed, 165 assertions.
+- 46 tests, 46 passed, 196 assertions.
 - Evidence: `docs/evidence/phpunit-2026-11-26.txt`.
 - HTTP page and CSV smoke test: `docs/evidence/http-smoke-2026-11-26.txt`.
 
@@ -87,6 +83,10 @@ and to either an automated test or an explicitly documented manual check.
 |---|---|
 | Equality boundaries and overdue | `DueCalculationTest` |
 | Missing reading on a dual plan keeps calendar status | `DueCalculationTest` |
+| Missing calendar baseline reports `incomplete` | `DueCalculationTest::test_missing_calendar_baseline...` |
+| Running-hours-only closure advances only hours | `WorkOrderWorkflowTest::test_running_hour_plan_closure...` |
+| Receipt, correction and correction validation | `StockAndMeterTest` |
+| Viewer cannot issue spares | `StockAndMeterTest::test_viewer_cannot_issue_spares` |
 | Dashboard counts a dual plan once | `DueCalculationTest::test_dual_plan_is_counted_once...` |
 | Full lifecycle and history count | `WorkOrderWorkflowTest::test_full_lifecycle...` |
 | Submission does not move the baseline | `WorkOrderWorkflowTest::test_dual_plan_closure...` (asserts before close) |

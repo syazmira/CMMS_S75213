@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\DueStatus;
 use App\Enums\WorkOrderState;
 use App\Models\MaintenancePlan;
 use App\Models\User;
@@ -94,6 +95,36 @@ class WorkOrderWorkflowTest extends TestCase
         $result = app(MaintenanceDueCalculator::class)->calculate($plan, currentHours: '1500.00');
         $this->assertSame('2026-12-05', $result->calendarDueDate->toDateString());
         $this->assertSame('1750.00', $result->hoursDueAt);
+    }
+
+    public function test_running_hour_plan_closure_advances_only_the_hours_baseline(): void
+    {
+        $chief = User::factory()->chiefEngineer()->create();
+        $technician = User::factory()->technician()->create();
+        $plan = MaintenancePlan::factory()->runningHours('250.00')->create([
+            'last_completed_on' => null,
+            'last_completed_hours' => '1200.00',
+        ]);
+
+        $this->travelTo('2026-11-06 09:00:00');
+        $workOrder = app(WorkOrderWorkflow::class)->open($plan, $chief, $technician);
+        app(WorkOrderWorkflow::class)->start($workOrder, $technician);
+
+        app(WorkOrderWorkflow::class)->submit($workOrder, $technician, [
+            'completed_on' => '2026-11-05',
+            'completed_hours' => '1500.00',
+            'completion_evidence' => 'Completed at 1500 running hours.',
+        ]);
+
+        app(WorkOrderWorkflow::class)->close($workOrder, $chief);
+
+        $plan->refresh();
+        $this->assertNull($plan->last_completed_on);
+        $this->assertSame('1500.00', $plan->last_completed_hours);
+
+        $result = app(MaintenanceDueCalculator::class)->calculate($plan, currentHours: '1500.00');
+        $this->assertSame('1750.00', $result->hoursDueAt);
+        $this->assertSame(DueStatus::NotDue, $result->status);
     }
 
     public function test_direct_open_to_closed_transition_is_rejected_without_touching_the_baseline(): void

@@ -695,7 +695,7 @@ Capture evidence under `docs/evidence/`.
 - `docs/design.md` — architecture, ER diagram, constraints and workflow
 - `docs/testing.md` — TC01–TC20 expected/observed results and evidence
 - `docs/deployment.md` — Docker, PostgreSQL, Cloudflare, HTTPS and recovery
-- `docs/ai-evidence.md` and `docs/ai-decisions/01–06.md`
+- `docs/ai-evidence.md` and `docs/ai-decisions/01–07.md`
 - `docs/user-guide.md` — role-based task instructions
 - `docs/demo-script.md` — 6 + 6 + 3 minute demonstration plan
 - Final report outline and evidence appendix

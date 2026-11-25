@@ -21,21 +21,27 @@ final class MaintenanceDueCalculator
         $calendarDueDate = null;
         $calendarDue = false;
         $calendarOverdue = false;
+        $calendarIncomplete = false;
         $reasons = [];
 
-        if ($plan->trigger_type->usesCalendar() && $plan->last_completed_on !== null && $plan->interval_days !== null) {
-            $calendarDueDate = $plan->last_completed_on->copy()->addDays($plan->interval_days)->startOfDay();
-            $calendarDue = $today->greaterThanOrEqualTo($calendarDueDate);
-            $calendarOverdue = $today->greaterThan($calendarDueDate);
+        if ($plan->trigger_type->usesCalendar()) {
+            if ($plan->last_completed_on === null || $plan->interval_days === null) {
+                $calendarIncomplete = true;
+                $reasons[] = 'Calendar baseline is missing.';
+            } else {
+                $calendarDueDate = $plan->last_completed_on->copy()->addDays($plan->interval_days)->startOfDay();
+                $calendarDue = $today->greaterThanOrEqualTo($calendarDueDate);
+                $calendarOverdue = $today->greaterThan($calendarDueDate);
 
-            if ($calendarOverdue) {
-                $reasons[] = sprintf(
-                    'Calendar overdue: due %s, %d day(s) ago.',
-                    $calendarDueDate->toDateString(),
-                    $calendarDueDate->diffInDays($today),
-                );
-            } elseif ($calendarDue) {
-                $reasons[] = sprintf('Calendar due today (%s).', $calendarDueDate->toDateString());
+                if ($calendarOverdue) {
+                    $reasons[] = sprintf(
+                        'Calendar overdue: due %s, %d day(s) ago.',
+                        $calendarDueDate->toDateString(),
+                        $calendarDueDate->diffInDays($today),
+                    );
+                } elseif ($calendarDue) {
+                    $reasons[] = sprintf('Calendar due today (%s).', $calendarDueDate->toDateString());
+                }
             }
         }
 
@@ -70,7 +76,7 @@ final class MaintenanceDueCalculator
         $status = match (true) {
             $calendarOverdue || $hoursOverdue => DueStatus::Overdue,
             $calendarDue || $hoursDue => DueStatus::Due,
-            $hoursIncomplete => DueStatus::Incomplete,
+            $calendarIncomplete || $hoursIncomplete => DueStatus::Incomplete,
             default => DueStatus::NotDue,
         };
 
@@ -82,6 +88,7 @@ final class MaintenanceDueCalculator
             currentHours: $currentHours,
             calendarDue: $calendarDue,
             calendarOverdue: $calendarOverdue,
+            calendarIncomplete: $calendarIncomplete,
             hoursDue: $hoursDue,
             hoursOverdue: $hoursOverdue,
             hoursIncomplete: $hoursIncomplete,

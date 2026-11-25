@@ -127,7 +127,7 @@ docker compose exec db sh -c 'createdb -U "$POSTGRES_USER" cmms_test'
 ```bash
 docker compose ps
 docker compose exec app php artisan migrate:status
-docker compose exec app php artisan test --compact        # after pointing tests at cmms_test
+docker compose exec app php artisan test --configuration=phpunit.pgsql.xml --compact
 docker compose exec app php artisan route:list --except-vendor
 curl -I http://localhost:8080/login
 ```

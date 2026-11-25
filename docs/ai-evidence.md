@@ -42,6 +42,7 @@ the Chromium system libraries; that limitation is recorded rather than hidden.
 4. [Server-side permission enforcement](ai-decisions/04-server-side-permissions.md)
 5. [Docker and PostgreSQL readiness](ai-decisions/05-docker-postgresql.md)
 6. [Testing, recovery and a rejected suggestion](ai-decisions/06-testing-and-recovery.md)
+7. [Review-driven hardening](ai-decisions/07-review-driven-hardening.md)
 
 ## Honest limits
 
