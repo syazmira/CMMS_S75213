@@ -20,3 +20,4 @@ docs/evidence
 .vscode
 .phpunit.cache
 .phpunit.result.cache
+bootstrap/cache/*.php

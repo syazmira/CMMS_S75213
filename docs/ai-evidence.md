@@ -46,8 +46,8 @@ the Chromium system libraries; that limitation is recorded rather than hidden.
 
 ## Honest limits
 
-- The assistant cannot verify Docker/PostgreSQL behaviour on a host without Docker,
-  and the records say so instead of claiming success.
+- Docker/PostgreSQL behaviour was verified only after the student installed Docker; the
+  results and remaining risks are recorded in decision 05 and `docs/testing.md`.
 - The assistant cannot install Chromium system dependencies without interactive sudo;
   browser verification remains pending.
 - All generated code was reviewed by the student and exercised by the test suite; the

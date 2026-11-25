@@ -107,7 +107,12 @@ work orders 2 open, 1 in progress, 1 submitted, 2 closed.
 ## Tests
 
 ```bash
+# Release evidence: full suite against PostgreSQL cmms_test inside the stack
+docker compose --profile test run --rm test
+
+# Quick local run without a database container (SQLite in memory)
 php artisan test --compact
+
 vendor/bin/pint --dirty --format agent
 ```
 
@@ -124,13 +129,16 @@ Tests are organised by behaviour:
 - `tests/Feature/ReportingTest.php` — CSV exports and dashboard reconciliation.
 
 `phpunit.xml` defaults to an in-memory SQLite database for fast local runs.
-`phpunit.pgsql.xml` runs the identical suite against PostgreSQL `cmms_test`:
+`phpunit.pgsql.xml` runs the identical suite against PostgreSQL `cmms_test`; the
+Compose `test` profile builds a test image with the dev dependencies and joins the
+database network:
 
 ```bash
-docker compose exec app php artisan test --configuration=phpunit.pgsql.xml --compact
+docker compose --profile test run --rm test
 ```
 
-See `docs/testing.md` for the current verification status.
+The production `app` image is built with `--no-dev`, so PHPUnit is not present there.
+See `docs/testing.md` for recorded results and evidence.
 
 ## Backup and restore
 
@@ -144,12 +152,19 @@ Restores target a new database so the live data is never overwritten. See
 
 ## Deployment status
 
-Docker, PostgreSQL and Cloudflare Tunnel artifacts are prepared. Docker was **not
-installed on the author's host** during implementation, so the PostgreSQL and Docker
-paths are documented but not yet executed locally. The current delivery decision is a
-**local demonstration** on localhost with Docker Compose. The public hostname and
-Cloudflare Tunnel remain deferred until the lecturer confirms the hosting requirements.
-No domain, DNS record or tunnel was created.
+Verified locally on Docker 29.1.3 / Compose 2.40.3 with PostgreSQL 18.7:
+
+- images build and the stack starts with health checks;
+- migrations and seed run against PostgreSQL;
+- the full suite passes against `cmms_test`;
+- a record survives a full service restart;
+- a custom-format dump restores into a separate database with matching counts and
+  constraints;
+- every page and CSV export returns 200 through Nginx.
+
+The current delivery decision is a **local demonstration** on localhost with Docker
+Compose. The public hostname and Cloudflare Tunnel remain deferred until the lecturer
+confirms the hosting requirements. No domain, DNS record or tunnel was created.
 
 ## Documentation
 
@@ -164,8 +179,8 @@ No domain, DNS record or tunnel was created.
 
 ## Limitations
 
-- Docker and PostgreSQL execution are pending on a host with Docker installed.
 - Browser-level Playwright verification is pending because the host lacks the
-  Chromium system dependencies; HTTP and feature-level verification has been done.
+  Chromium system dependencies; HTTP, feature and PostgreSQL-level verification is done.
+- A literal clean-checkout rerun of TC19 is still worthwhile before submission.
 - Optional features (in-app AI, QR codes, predictive maintenance) are out of scope.
 - The student hostname and public HTTPS deployment are not yet available.

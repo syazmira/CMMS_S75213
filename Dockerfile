@@ -13,6 +13,17 @@ RUN composer install \
     --prefer-dist \
     --optimize-autoloader
 
+FROM composer:2 AS vendor-dev
+
+WORKDIR /app
+
+COPY composer.json composer.lock ./
+
+RUN composer install \
+    --no-interaction \
+    --no-scripts \
+    --prefer-dist
+
 FROM node:24-alpine AS assets
 
 WORKDIR /app
@@ -38,7 +49,10 @@ COPY . .
 
 COPY --from=assets /app/public/build ./public/build
 
-RUN mkdir -p storage/app/public storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
+# The host may have generated package discovery caches that reference dev-only
+# packages such as Laravel Boost, which are not installed with --no-dev.
+RUN rm -f bootstrap/cache/*.php \
+    && mkdir -p storage/app/public storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
     && chown -R www-data:www-data storage bootstrap/cache \
     && chmod -R ug+rw storage bootstrap/cache
 
@@ -49,6 +63,12 @@ EXPOSE 9000
 
 ENTRYPOINT ["entrypoint"]
 CMD ["php-fpm"]
+
+# Test image: production app plus dev dependencies (PHPunit), used by the Compose
+# "test" profile so the suite runs inside the stack against cmms_test.
+FROM app AS test
+
+COPY --from=vendor-dev /app/vendor ./vendor
 
 FROM nginx:1.27-alpine AS web
 

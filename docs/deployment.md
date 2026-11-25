@@ -3,11 +3,12 @@
 ## Status
 
 | Item | Status |
-|---|---|
-| Dockerfile, Compose, Nginx, PHP entrypoint | Created |
-| PostgreSQL schema and migrations | Created; exercised on SQLite only so far |
-| Backup/restore scripts | Created; not yet executed |
-| Docker/PostgreSQL verification | **Pending — Docker is not installed on the author's host** |
+|---|---|---|
+| Dockerfile, Compose, Nginx, PHP entrypoint | Created and built |
+| PostgreSQL schema and migrations | Verified on PostgreSQL 18.7 |
+| Backup/restore scripts | Executed and verified (TC18) |
+| Docker/PostgreSQL verification | **Passed** on Docker 29.1.3 / Compose 2.40.3 (WSL2 Ubuntu) |
+| Restart persistence | **Passed** (TC17) |
 | Cloudflare Tunnel and HTTPS | **Deferred** until the lecturer confirms hosting and hostname |
 | Public student hostname | **Not created** |
 
@@ -127,17 +128,30 @@ docker compose exec db sh -c 'createdb -U "$POSTGRES_USER" cmms_test'
 ```bash
 docker compose ps
 docker compose exec app php artisan migrate:status
-docker compose exec app php artisan test --configuration=phpunit.pgsql.xml --compact
+docker compose --profile test run --rm test
 docker compose exec app php artisan route:list --except-vendor
 curl -I http://localhost:8080/login
 ```
 
 Expected:
 
-- All services healthy; `db` not published beyond localhost.
+- All services healthy; `db` is published only on `127.0.0.1`.
 - Every migration `Ran`.
 - Seeded dashboard: 1 due, 4 overdue, 1 incomplete, 2 not due; work orders 2/1/1/2.
 - Login as Chief, Technician and Viewer works; a Viewer write is denied with 403.
+
+Recorded results (2026-11-26):
+
+- `46 tests, 196 assertions` passed against PostgreSQL 18.7 / `cmms_test`.
+- All pages and five CSV exports returned HTTP 200 through Nginx.
+- A stock receipt survived `docker compose restart db app web`.
+- A custom dump restored into a separate `cmms_restore_check` database with identical
+  counts, the marker row, the partial unique index and all 16 CHECK constraints.
+
+Evidence: `docs/evidence/phpunit-postgresql-docker-2026-11-26.txt`,
+`docs/evidence/http-smoke-docker-postgresql-2026-11-26.txt`,
+`docs/evidence/restart-persistence-2026-11-26.txt`,
+`docs/evidence/backup-restore-2026-11-26.txt`.
 
 ## Backup
 
@@ -237,8 +251,10 @@ Do not depend on a secret that exists only in an AI session or on the author's m
 
 ## Limitations
 
-- Docker and PostgreSQL have not been executed on the author's host; the procedure
-  above is ready but TC17–TC19 remain pending.
+- Docker and PostgreSQL have been executed and verified locally; a literal clean
+  checkout rerun of TC19 is still worthwhile.
+- Browser-level Playwright verification is pending because the host lacks the Chromium
+  system libraries; HTTP and PostgreSQL-level checks are recorded.
 - Cloudflare and the student hostname are intentionally not configured yet.
 - Roles and cluster-wide PostgreSQL objects are cluster state, not part of a single
   database dump; recreate them as part of provisioning.

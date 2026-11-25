@@ -176,6 +176,7 @@ service-level guards. A denied request produces 403 before any write.
 
 ## Known limitations
 
-- Docker/PostgreSQL execution is pending on a host with Docker installed.
+- Docker/PostgreSQL execution and backup/restore are verified locally (see
+  `docs/testing.md`).
 - Browser-driven Playwright verification is pending due to missing Chromium system
   libraries on the author's host.

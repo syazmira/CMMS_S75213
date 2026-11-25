@@ -47,7 +47,7 @@ idempotency key on movements so a double-submitted form does not deduct twice.
 ## Verification
 
 `WorkOrderWorkflowTest::test_database_rejects_a_second_active_work_order_for_the_same_plan`
-and `test_second_active_order_is_rejected_by_the_service_with_a_clear_message` pass on
-SQLite. `StockAndMeterTest` covers successful issue, insufficient stock and repeated
-idempotent issue. The PostgreSQL execution of these same constraints is still pending
-(see record 05).
+and `test_second_active_order_is_rejected_by_the_service_with_a_clear_message` pass.
+`StockAndMeterTest` covers successful issue, insufficient stock and repeated idempotent
+issue. The same suite now also passes against PostgreSQL `cmms_test`, and the live
+schema evidence shows the partial index and CHECK constraints; see record 05.

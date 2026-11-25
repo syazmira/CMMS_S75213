@@ -1,0 +1,5 @@
+PostgreSQL test run — 2026-11-26T01:46:11+08:00
+Command: php artisan test --configuration=phpunit.pgsql.xml --compact
+Database: PostgreSQL 18.7 (container cmms_s75213-db-1), database cmms_test
+
+{"tool":"phpunit","result":"passed","tests":46,"passed":46,"assertions":196,"duration_ms":9260}

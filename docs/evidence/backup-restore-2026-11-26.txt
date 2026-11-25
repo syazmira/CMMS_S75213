@@ -1,0 +1,40 @@
+Backup/restore verification — 2026-11-26T01:49:10+08:00
+Dump: backups/cmms-20261126-014843.dump (62510 bytes, sha256 7d5fa1f98cc16134c4247cb05ac7d7ddc71efb36a8462efe208bf9d39e2b747f)
+Restored database: cmms_restore_check (separate from live cmms)
+
+-- Live database --
+ vessels | assets | plans | orders | submissions | spares | movements | audit 
+---------+--------+-------+--------+-------------+--------+-----------+-------
+       1 |     10 |     8 |      6 |           3 |      6 |         4 |     6
+(1 row)
+
+  code  | quantity 
+--------+----------
+ SP-001 |    13.00
+(1 row)
+
+-- Restored database --
+ vessels | assets | plans | orders | submissions | spares | movements | audit 
+---------+--------+-------+--------+-------------+--------+-----------+-------
+       1 |     10 |     8 |      6 |           3 |      6 |         4 |     6
+(1 row)
+
+  code  | quantity 
+--------+----------
+ SP-001 |    13.00
+(1 row)
+
+            indexname            
+---------------------------------
+ work_orders_one_active_per_plan
+(1 row)
+
+ check_constraints 
+-------------------
+                16
+(1 row)
+
+
+Result: PASS — counts and the SP-001 marker match exactly, and the partial unique index
+and all 16 CHECK constraints were restored. The scratch database cmms_restore_check was
+dropped after verification; the dump remains in backups/ (gitignored).

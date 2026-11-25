@@ -63,3 +63,35 @@ HTTP-level checks were used instead and saved as evidence.
 Not verified. The recorded suite is a SQLite run. `docs/testing.md` lists TC17–TC19 as
 pending and describes the exact PostgreSQL switch. This record must be updated with the
 real output once Docker is installed.
+
+## Update 2026-11-26 — Docker installed and verified
+
+The student installed Docker 29.1.3 and Compose 2.40.3 on WSL2 Ubuntu. The agent then
+built the stack and executed the deferred checks:
+
+- `docker compose build app web` succeeded after excluding stale host
+  `bootstrap/cache/*.php` from the production image (the cache referenced the dev-only
+  Laravel Boost provider).
+- `postgres:18-alpine` started healthy; the init script created both `cmms` and
+  `cmms_test`.
+- All 14 migrations ran on PostgreSQL; the 16 CHECK constraints and the partial unique
+  index `work_orders_one_active_per_plan` exist in the live schema.
+- A `test` image target with dev dependencies was added. `docker compose --profile test
+  run --rm test` produced **46 tests, 46 passed, 196 assertions** against `cmms_test`.
+- Every page and five CSV exports returned HTTP 200 through Nginx.
+- A stock receipt survived `docker compose restart db app web` (TC17).
+- A custom-format dump restored into `cmms_restore_check` with identical counts, the
+  marker row, the partial index and all constraints (TC18); the scratch database was
+  dropped after verification.
+
+Evidence:
+
+- `docs/evidence/phpunit-postgresql-docker-2026-11-26.txt`
+- `docs/evidence/phpunit-postgresql-2026-11-26.xml`
+- `docs/evidence/postgresql-schema-2026-11-26.txt`
+- `docs/evidence/http-smoke-docker-postgresql-2026-11-26.txt`
+- `docs/evidence/restart-persistence-2026-11-26.txt`
+- `docs/evidence/backup-restore-2026-11-26.txt`
+
+Remaining: Playwright browser walkthrough (Chromium system libraries still missing) and
+the deferred public hostname/Cloudflare work.

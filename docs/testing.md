@@ -9,45 +9,57 @@
 | PHP | 8.4.23 |
 | Laravel | 13.x |
 | PHPUnit | 12 |
-| Automated database (current run) | in-memory SQLite via `phpunit.xml` |
-| Release database | PostgreSQL 18, database `cmms_test` |
-| Docker | Not installed on the author's host at recording time |
+| Automated database (release evidence) | PostgreSQL 18.7, database `cmms_test` |
+| Quick-run database | in-memory SQLite via `phpunit.xml` |
+| Docker | 29.1.3 |
+| Docker Compose | 2.40.3 |
+| Container host | WSL2 Ubuntu 26.04.1 |
 
-The rules are tested at the service and HTTP layers. The automated suite currently runs
-on SQLite for speed, which means PostgreSQL-only check constraints and the partial
-index behaviour are **not** exercised by that run. This is a known gap and the release
-gate is to re-run the same suite against `cmms_test` before submission; see "Pending
-verification" below.
+The rules are tested at the service and HTTP layers. The release evidence is a full run
+against PostgreSQL `cmms_test` inside the Compose stack, so the PostgreSQL CHECK
+constraints and the partial unique index are exercised by the suite. The SQLite
+configuration remains available for a quick run without a database container.
 
 ## How to run
 
 ```bash
+# Quick run without a database container (SQLite in memory)
 php artisan test --compact
+
+# Release evidence: same suite against PostgreSQL cmms_test inside the stack
+docker compose --profile test run --rm test
+
+# Focused runs
 php artisan test --compact tests/Feature/DueCalculationTest.php
-php artisan test --compact --filter=boundaries
 vendor/bin/pint --dirty --format agent
 ```
 
-### Running the suite against PostgreSQL
+### PostgreSQL test configuration
 
 The default `phpunit.xml` stays on in-memory SQLite so a quick local run does not need a
-database container. PostgreSQL evidence uses the separate configuration
-`phpunit.pgsql.xml`, which targets `cmms_test` and takes the password from the app
-container's environment:
+database container. `phpunit.pgsql.xml` targets `cmms_test`. It can be run in two ways:
 
 ```bash
-docker compose exec app php artisan test --configuration=phpunit.pgsql.xml --compact
+# Preferred: the test image has the dev dependencies and joins the Compose network
+docker compose --profile test run --rm test
+
+# Alternative on the host, using the published localhost:5432 port
+php artisan test --configuration=phpunit.pgsql.xml --compact
 ```
 
-Run it inside the Compose app container so the `db` hostname resolves. `RefreshDatabase`
-recreates the schema in `cmms_test`; it never touches the development `cmms` database.
-Do not point this configuration at the development database.
+The production `app` image is built with `--no-dev`, so it does not contain PHPUnit; the
+separate `test` image target adds the dev dependencies. `RefreshDatabase` recreates the
+schema in `cmms_test`; it never touches the development `cmms` database. Do not point
+this configuration at the development database.
 
 ## Summary of the recorded run
 
-- 46 tests, 46 passed, 196 assertions.
-- Evidence: `docs/evidence/phpunit-2026-11-26.txt`.
-- HTTP page and CSV smoke test: `docs/evidence/http-smoke-2026-11-26.txt`.
+- 46 tests, 46 passed, 196 assertions against PostgreSQL 18.7 / `cmms_test`.
+- Container evidence: `docs/evidence/phpunit-postgresql-docker-2026-11-26.txt`.
+- JUnit XML: `docs/evidence/phpunit-postgresql-2026-11-26.xml`.
+- SQLite quick-run evidence: `docs/evidence/phpunit-2026-11-26.txt`.
+- Docker/PostgreSQL schema evidence: `docs/evidence/postgresql-schema-2026-11-26.txt`.
+- HTTP page and CSV smoke test through Nginx: `docs/evidence/http-smoke-docker-postgresql-2026-11-26.txt`.
 
 ## TC01–TC20
 
@@ -64,7 +76,7 @@ and to either an automated test or an explicitly documented manual check.
 | TC06 | Dual plan: hours reached, date before | Due through hours | `due`, trigger label `Running hours` | Pass | same test |
 | TC07 | Cumulative reading lower than previous | Reject; no silent decrease | Technician request rejected; explained Chief correction accepted | Pass | `StockAndMeterTest::test_running_hour_decrease_is_rejected...`, `...explained_decrease...` |
 | TC08 | Activate dual plan with a baseline missing | Reject with field error; no zero substitution | `last_completed_hours` error; plan stays inactive and null | Pass | `DueCalculationTest::test_dual_plan_activation_is_rejected...` |
-| TC09 | Two creation requests for the same plan | Exactly one active order; other handled clearly | Service returns domain error; direct duplicate insert raises a `QueryException` | Pass (SQLite) | `WorkOrderWorkflowTest::test_second_active_order...`, `...database_rejects...` |
+| TC09 | Two creation requests for the same plan | Exactly one active order; other handled clearly | Service returns domain error; direct duplicate insert raises a `QueryException` | Pass (PostgreSQL) | `WorkOrderWorkflowTest::test_second_active_order...`, `...database_rejects...` |
 | TC10 | Dual 30-day/250-hour plan completed 5 Nov at 1500, approved 7 Nov | Baseline becomes 5 Nov / 1500; next thresholds 5 Dec / 1750; repeat close has no second effect | Baselines updated exactly; calculator returns 2026-12-05 and 1750.00; repeated close errors | Pass | `WorkOrderWorkflowTest::test_dual_plan_closure_advances...`, `...repeated_closure...` |
 | TC11 | Viewer sends an update directly | Denied; record unchanged | 403; stock and history unchanged | Pass | `AuthorizationTest::test_viewer_cannot_perform_any_write_action` |
 | TC12 | Technician closes a submitted order | Denied; state and baseline unchanged | 403 | Pass | `WorkOrderWorkflowTest::test_viewer_and_unassigned_technician...` |
@@ -72,9 +84,9 @@ and to either an automated test or an explicitly documented manual check.
 | TC14 | Direct Open → Closed | Reject; no baseline change | Validation error; state remains `open`; baseline unchanged | Pass | `WorkOrderWorkflowTest::test_direct_open_to_closed_transition...` |
 | TC15 | Submit without required completion details | Reject; previous state preserved | Evidence error; state remains `in_progress`; no submission | Pass | `WorkOrderWorkflowTest::test_submission_without_evidence...` |
 | TC16 | Issue 3 units when 2 in stock | Reject; balances and movements consistent | `spare` error; quantity 2.00; no movement | Pass | `StockAndMeterTest::test_insufficient_stock_is_rejected...` |
-| TC17 | Save a record, restart services, reload | Record persists with correct values | Not yet run against PostgreSQL/Docker; SQLite file persistence observed indirectly | Pending | — |
-| TC18 | Restore a backup into a separate database | Counts and key values agree | Scripts prepared; not yet executed | Pending | — |
-| TC19 | Follow README in a clean environment | Build, migrate, seed, login and workflow succeed | Local migrate/seed/login and HTTP smoke pass; clean Docker build pending | Partial | `docs/evidence/http-smoke-2026-11-26.txt` |
+| TC17 | Save a record, restart services, reload | Record persists with correct values | Stock receipt recorded, services restarted, quantity/movement/audit read back unchanged | Pass | `docs/evidence/restart-persistence-2026-11-26.txt` |
+| TC18 | Restore a backup into a separate database | Counts and key values agree | Custom dump restored into `cmms_restore_check`; all counts and the marker matched; constraints and index restored | Pass | `docs/evidence/backup-restore-2026-11-26.txt` |
+| TC19 | Follow README in a clean environment | Build, migrate, seed, login and workflow succeed | Fresh images built, migrations ran on PostgreSQL, seed and login and all pages/CSV passed through Nginx; a literal clean-checkout rerun is still worthwhile | Pass (Docker) | `docs/evidence/http-smoke-docker-postgresql-2026-11-26.txt` |
 | TC20 | Final student hostname from a second device | HTTPS release, login and role behaviour correct | Deferred until lecturer confirms hostname/hosting | Pending | — |
 
 ## Additional automated coverage
@@ -111,7 +123,8 @@ The dashboard view displayed the overdue plan and omitted a future-dated plan in
 ## Visual and browser verification
 
 HTTP status checks for every role-facing page and every CSV export are recorded in
-`docs/evidence/http-smoke-2026-11-26.txt`.
+`docs/evidence/http-smoke-docker-postgresql-2026-11-26.txt` for the Docker/Nginx stack
+(and `docs/evidence/http-smoke-2026-11-26.txt` for the earlier host run).
 
 Playwright browser verification is **not yet executed**. The MCP server starts but the
 host is missing Chromium system libraries; installing them requires interactive sudo
@@ -122,10 +135,11 @@ update; Viewer direct writes denied; mobile layout and validation feedback.
 
 ## Pending verification before submission
 
-1. Install Docker + Compose and run `docker compose up -d --build`, `migrate --seed`.
-2. Run the full suite against PostgreSQL `cmms_test` and record the output.
-3. Execute TC17 (restart persistence) and TC18 (backup/restore) and record counts.
-4. Run TC19 from a clean checkout using only the README.
-5. Install Chromium dependencies and perform the Playwright walkthrough; capture
+1. Repeat TC19 from a literal clean checkout using only the README (the images were
+   built from this working tree; no host-local dependencies were needed at runtime).
+2. Install Chromium dependencies and perform the Playwright walkthrough; capture
    screenshots under `docs/evidence/`.
-6. After the lecturer confirms hosting, run TC20 from a second device.
+3. After the lecturer confirms hosting, run TC20 from a second device.
+
+Docker/PostgreSQL execution, the full PostgreSQL suite, restart persistence and
+backup/restore are complete and recorded above.

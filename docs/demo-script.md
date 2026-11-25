@@ -74,9 +74,9 @@ Use the seeded **in progress** order (WO-3, PLN-004) or create a fresh one.
    the remaining gate.
 2. **Database and constraints (1 min).** Show the partial index, the baseline check and
    the stock check in the migrations. Explain why app-only validation is insufficient.
-3. **Deployment and recovery (1 min).** Show the Compose topology, the backup/restore
-   scripts and the honest status: Docker/Cloudflare pending, no public hostname yet.
-   Explain the recovery steps.
+3. **Deployment and recovery (1 min).** Show the Compose topology, the verified
+   Docker/PostgreSQL run, the replayable backup/restore evidence and the deferred
+   Cloudflare/hostname work. Explain the recovery steps.
 
 ## Likely questions
 

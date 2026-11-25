@@ -1,0 +1,16 @@
+Docker Compose test run — 2026-11-26T01:53:25+08:00
+Command: docker compose --profile test run --rm test
+Image: cmms_s75213-test (production app + dev dependencies), database cmms_test
+PostgreSQL 18.7
+
+ Container cmms_s75213-db-1  Running
+PHPUnit 12.5.45 by Sebastian Bergmann and contributors.
+
+Runtime:       PHP 8.4.28
+Configuration: /var/www/html/phpunit.pgsql.xml
+
+..............................................                    46 / 46 (100%)
+
+Time: 00:11.186, Memory: 60.50 MB
+
+[30;42mOK (46 tests, 196 assertions)[0m

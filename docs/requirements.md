@@ -93,5 +93,5 @@ There is no public registration. Three accounts are seeded.
 | R18 | `DashboardMetrics`, dashboard view | `ReportingTest` reconciliation |
 | R19 | `ReportController` | `ReportingTest` |
 | R20 | `history.index`, closed state retention | `WorkOrderWorkflowTest`, `ReportingTest` |
-| R21 | Dockerfile, Compose, PostgreSQL migrations | Pending Docker execution; see `docs/testing.md` |
+| R21 | Dockerfile, Compose, PostgreSQL migrations | Docker/PostgreSQL run, restart and backup/restore recorded in `docs/testing.md` |
 | R22 | `.env.example`, env-based seed password | Review only; no secret in repository |

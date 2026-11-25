@@ -1,0 +1,37 @@
+PostgreSQL schema evidence — 2026-11-26T01:47:12+08:00
+Server: PostgreSQL 18.7
+Database: cmms (development); test database cmms_test exists
+
+-- CHECK constraints --
+       table_name       |                conname                 
+------------------------+----------------------------------------
+ users                  | users_role_check
+ assets                 | assets_criticality_check
+ assets                 | assets_service_status_check
+ maintenance_plans      | maintenance_plans_baseline_check
+ maintenance_plans      | maintenance_plans_interval_days_check
+ maintenance_plans      | maintenance_plans_interval_hours_check
+ maintenance_plans      | maintenance_plans_trigger_type_check
+ meter_readings         | meter_readings_hours_check
+ work_orders            | work_orders_closure_check
+ work_orders            | work_orders_state_check
+ work_orders            | work_orders_submission_check
+ work_order_submissions | work_order_submissions_hours_check
+ spare_items            | spare_items_quantity_check
+ spare_items            | spare_items_reorder_level_check
+ spare_movements        | spare_movements_quantity_check
+ spare_movements        | spare_movements_type_check
+(16 rows)
+
+-- Partial unique index --
+                                                                                                                        indexdef                                                                                                                        
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ CREATE UNIQUE INDEX work_orders_one_active_per_plan ON public.work_orders USING btree (maintenance_plan_id) WHERE ((state)::text = ANY ((ARRAY['open'::character varying, 'in_progress'::character varying, 'submitted'::character varying])::text[]))
+(1 row)
+
+-- Seed counts --
+ vessels | assets | plans | orders | movements | audit 
+---------+--------+-------+--------+-----------+-------
+       1 |     10 |     8 |      6 |         3 |     5
+(1 row)
+

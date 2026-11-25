@@ -1,0 +1,22 @@
+Restart persistence verification (TC17) — 2026-11-26T01:48+08:00
+
+Environment: Docker 29.1.3, Compose 2.40.3, PostgreSQL 18.7 in cmms_s75213-db-1.
+
+Write performed through the application service layer before the restart:
+  StockService::receive(SP-001, chief@cmms.test, 1.00, "TC17 restart persistence marker")
+  before=12.00 after=13.00 movement_id=4
+
+Then: docker compose restart db app web
+Database health: healthy
+Containers after restart: app Up, db Up (healthy), web Up
+
+Read back after restart:
+  SP-001 quantity = 13.00
+  latest movement = id 4, receipt, delta 1.00, note "TC17 restart persistence marker"
+  audit_events = 6
+
+HTTP after restart:
+  GET http://127.0.0.1:8080/login -> 200
+
+Result: PASS — the row, movement and audit event survived a full service restart with the
+PostgreSQL volume intact.
