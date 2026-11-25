@@ -141,9 +141,10 @@ Restores target a new database so the live data is never overwritten. See
 
 Docker, PostgreSQL and Cloudflare Tunnel artifacts are prepared. Docker was **not
 installed on the author's host** during implementation, so the PostgreSQL and Docker
-paths are documented but not yet executed locally. The public hostname and Cloudflare
-Tunnel are intentionally deferred until the lecturer confirms the hosting
-requirements. No domain, DNS record or tunnel was created.
+paths are documented but not yet executed locally. The current delivery decision is a
+**local demonstration** on localhost with Docker Compose. The public hostname and
+Cloudflare Tunnel remain deferred until the lecturer confirms the hosting requirements.
+No domain, DNS record or tunnel was created.
 
 ## Documentation
 

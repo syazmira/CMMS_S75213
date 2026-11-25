@@ -12,7 +12,10 @@
 | Public student hostname | **Not created** |
 
 Nothing in this document should be read as proof that a public deployment already
-exists. It is the reproducible procedure and the recovery plan.
+exists. The current delivery decision is a **local demonstration** served from the
+Compose stack on localhost; the Cloudflare section is retained as the future procedure
+and is not part of the current release. The rest of this document is the reproducible
+local procedure and the recovery plan.
 
 ## Topology
 
@@ -40,6 +43,17 @@ Cloudflare edge ──Tunnel──► web (Nginx :80)
 - Docker Engine 24+ with the Compose plugin.
 - About 2 GB free disk for images and the database volume.
 - No domain is required for local verification.
+
+On Ubuntu the packages are available from the distribution repository. Docker must be
+installed by the host administrator; the application agent cannot authenticate sudo.
+
+```bash
+sudo apt-get update
+sudo apt-get install -y docker.io docker-compose-v2
+sudo systemctl enable --now docker
+sudo usermod -aG docker "$USER"
+# start a new login session, or run Compose through: sg docker -c '...'
+```
 
 ## Environment
 
