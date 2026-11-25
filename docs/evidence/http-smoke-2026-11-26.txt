@@ -1,5 +1,5 @@
-HTTP smoke test — 2026-11-26T00:49:15+08:00
-App: http://127.0.0.1:8000 (local php artisan serve, seeded SQLite dev database)
+HTTP smoke test — 2026-11-26T01:14:56+08:00
+App: http://127.0.0.1:8000 (local php artisan serve, seeded SQLite development database)
 Login: chief@cmms.test -> HTTP 302 (302 = authenticated redirect)
 GET /plans -> 200
 GET /assets -> 200
