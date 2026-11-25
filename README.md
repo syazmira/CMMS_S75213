@@ -83,11 +83,13 @@ integrity constraints are PostgreSQL-specific.
 
 | Role | Email | Password |
 |---|---|---|
-| Chief Engineer | `chief@cmms.test` | `CMMS_DEMO_PASSWORD` (fallback `REDACTED`) |
+| Chief Engineer | `chief@cmms.test` | the value of `CMMS_DEMO_PASSWORD` |
 | Technician | `technician@cmms.test` | same |
 | Viewer | `viewer@cmms.test` | same |
 
-Set `CMMS_DEMO_PASSWORD` locally. Do not commit a real password.
+`CMMS_DEMO_PASSWORD` is required before seeding. There is no repository fallback;
+`php artisan db:seed` stops with a clear error when the variable is missing. Set it in
+the local `.env` (or the hosting secret store) and never commit a real value.
 
 ## Seed data
 

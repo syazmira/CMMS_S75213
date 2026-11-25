@@ -14,8 +14,9 @@ Resolute**. All data is synthetic.
    | Technician | `technician@cmms.test` |
    | Viewer | `viewer@cmms.test` |
 
-3. The password is the local `CMMS_DEMO_PASSWORD` value, or `REDACTED` if the
-   environment does not override it.
+3. The password is the value configured in `CMMS_DEMO_PASSWORD` for the environment.
+   It is not stored in the repository; use the credentials provided through the approved
+   private channel.
 4. After five failed attempts from the same email and address, login is rate limited
    for a minute.
 5. Use **Sign out** in the header when switching roles.

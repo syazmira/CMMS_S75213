@@ -55,7 +55,7 @@ reported these actionable issues:
 
 ## Verification
 
-`php artisan test --compact`: **46 tests, 46 passed, 196 assertions**.
+`php artisan test --compact`: **48 tests, 48 passed, 202 assertions**.
 Pint passes with `vendor/bin/pint --dirty --format agent`. Full output:
 `docs/evidence/phpunit-2026-11-26.txt`.
 

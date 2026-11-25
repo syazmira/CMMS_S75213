@@ -69,7 +69,7 @@ Use the seeded **in progress** order (WO-3, PLN-004) or create a fresh one.
 
 ## Part 3 — Engineering evidence (3 minutes)
 
-1. **Tests (1 min).** Show `php artisan test --compact`: 46 tests, 196 assertions.
+1. **Tests (1 min).** Show `php artisan test --compact`: 48 tests, 202 assertions.
    Name the boundary tests and the lifecycle test; mention that PostgreSQL execution is
    the remaining gate.
 2. **Database and constraints (1 min).** Show the partial index, the baseline check and

@@ -60,6 +60,7 @@ this configuration at the development database.
 - SQLite quick-run evidence: `docs/evidence/phpunit-2026-11-26.txt`.
 - Docker/PostgreSQL schema evidence: `docs/evidence/postgresql-schema-2026-11-26.txt`.
 - HTTP page and CSV smoke test through Nginx: `docs/evidence/http-smoke-docker-postgresql-2026-11-26.txt`.
+- Phase A demo-password hardening and secret scan: `docs/evidence/phase-a-security-2026-11-26.txt`.
 
 ## TC01–TC20
 
@@ -99,6 +100,8 @@ and to either an automated test or an explicitly documented manual check.
 | Running-hours-only closure advances only hours | `WorkOrderWorkflowTest::test_running_hour_plan_closure...` |
 | Receipt, correction and correction validation | `StockAndMeterTest` |
 | Viewer cannot issue spares | `StockAndMeterTest::test_viewer_cannot_issue_spares` |
+| Demo seeder requires a configured password | `DemoUserSeederTest` |
+| Demo seeder hashes the configured password | `DemoUserSeederTest` |
 | Dashboard counts a dual plan once | `DueCalculationTest::test_dual_plan_is_counted_once...` |
 | Full lifecycle and history count | `WorkOrderWorkflowTest::test_full_lifecycle...` |
 | Submission does not move the baseline | `WorkOrderWorkflowTest::test_dual_plan_closure...` (asserts before close) |

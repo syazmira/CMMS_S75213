@@ -84,6 +84,10 @@ CMMS_DEMO_PASSWORD=<demo-password>
 CLOUDFLARE_TUNNEL_TOKEN=<only when the tunnel is enabled>
 ```
 
+`CMMS_DEMO_PASSWORD` is mandatory for seeding: the seeder refuses to create the
+demonstration accounts when it is absent. Supply it through the environment or the
+hosting secret store and never commit a real value.
+
 Generate the key once:
 
 ```bash
@@ -142,7 +146,7 @@ Expected:
 
 Recorded results (2026-11-26):
 
-- `46 tests, 196 assertions` passed against PostgreSQL 18.7 / `cmms_test`.
+- `48 tests, 202 assertions` passed against PostgreSQL 18.7 / `cmms_test`.
 - All pages and five CSV exports returned HTTP 200 through Nginx.
 - A stock receipt survived `docker compose restart db app web`.
 - A custom dump restored into a separate `cmms_restore_check` database with identical

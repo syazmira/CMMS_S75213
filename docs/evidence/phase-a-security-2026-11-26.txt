@@ -1,0 +1,24 @@
+Phase A security hardening evidence — 2026-11-26T03:59:00+08:00
+
+1. Demo password source
+   config item: app.demo_password from CMMS_DEMO_PASSWORD
+   seeder: database/seeders/UserSeeder.php (no fallback)
+
+2. Test runs
+   SQLite: php artisan test --compact
+   PostgreSQL: php artisan test --configuration=phpunit.pgsql.xml --compact
+   Result: 48 tests, 48 passed, 202 assertions (both)
+   PostgreSQL JUnit: docs/evidence/phase-a-phpunit-postgresql.xml
+
+3. Secret scan (tracked files)
+docs/deployment.md:72:APP_KEY=base64:...
+docs/deployment.md:83:CMMS_DEMO_PASSWORD=<demo-password>
+docs/deployment.md:84:CLOUDFLARE_TUNNEL_TOKEN=<only when the tunnel is enabled>
+
+4. Ignore checks
+.gitignore:5:.env	.env
+
+5. Residual history finding
+   Earlier local commits still contain the retired code fallback string and the old
+   documentation line. It is not a live secret and the remote is empty. History
+   rewriting/rotation is deferred to the pre-push security review (Phase E).

@@ -77,7 +77,7 @@ built the stack and executed the deferred checks:
 - All 14 migrations ran on PostgreSQL; the 16 CHECK constraints and the partial unique
   index `work_orders_one_active_per_plan` exist in the live schema.
 - A `test` image target with dev dependencies was added. `docker compose --profile test
-  run --rm test` produced **46 tests, 46 passed, 196 assertions** against `cmms_test`.
+  run --rm test` produced **48 tests, 48 passed, 202 assertions** against `cmms_test`.
 - Every page and five CSV exports returned HTTP 200 through Nginx.
 - A stock receipt survived `docker compose restart db app web` (TC17).
 - A custom-format dump restored into `cmms_restore_check` with identical counts, the

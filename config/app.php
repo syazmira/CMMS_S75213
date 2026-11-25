@@ -56,6 +56,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Demo Account Password
+    |--------------------------------------------------------------------------
+    |
+    | The seeded demonstration accounts share this password. It must be
+    | supplied by the environment; the seeder refuses to create accounts
+    | without it. Never commit a real value to the repository.
+    |
+    */
+
+    'demo_password' => env('CMMS_DEMO_PASSWORD'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Timezone
     |--------------------------------------------------------------------------
     |

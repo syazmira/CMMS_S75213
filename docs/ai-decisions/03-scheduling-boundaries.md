@@ -50,5 +50,5 @@ was moved to a valid past date rather than weakening the validation rule.
 ## Verification
 
 `php artisan test --compact tests/Feature/DueCalculationTest.php` passes all boundary,
-dual, incomplete and activation tests. The recorded full run is 46 tests, 196 assertions
+dual, incomplete and activation tests. The recorded full run is 48 tests, 202 assertions
 (`docs/evidence/phpunit-2026-11-26.txt`).
