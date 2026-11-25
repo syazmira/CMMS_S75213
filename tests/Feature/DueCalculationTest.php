@@ -17,32 +17,32 @@ class DueCalculationTest extends TestCase
     public function test_calendar_plan_boundaries_treat_equality_as_due(): void
     {
         $plan = MaintenancePlan::factory()->calendar(30)->create([
-            'last_completed_on' => '2026-11-02',
+            'last_completed_on' => '2026-11-01',
         ]);
 
         $calculator = app(MaintenanceDueCalculator::class);
 
-        $this->travelTo('2026-12-01 08:00:00');
+        $this->travelTo('2026-11-30 08:00:00');
         $this->assertSame(DueStatus::NotDue, $calculator->calculate($plan)->status);
 
-        $this->travelTo('2026-12-02 08:00:00');
+        $this->travelTo('2026-12-01 08:00:00');
         $this->assertSame(DueStatus::Due, $calculator->calculate($plan)->status);
 
-        $this->travelTo('2026-12-03 08:00:00');
+        $this->travelTo('2026-12-02 08:00:00');
         $this->assertSame(DueStatus::Overdue, $calculator->calculate($plan)->status);
     }
 
     public function test_running_hour_plan_boundaries_treat_equality_as_due(): void
     {
         $plan = MaintenancePlan::factory()->runningHours('250.00')->create([
-            'last_completed_hours' => '100.00',
+            'last_completed_hours' => '1200.00',
         ]);
 
         $calculator = app(MaintenanceDueCalculator::class);
 
-        $this->assertSame(DueStatus::NotDue, $calculator->calculate($plan, currentHours: '349.99')->status);
-        $this->assertSame(DueStatus::Due, $calculator->calculate($plan, currentHours: '350.00')->status);
-        $this->assertSame(DueStatus::Overdue, $calculator->calculate($plan, currentHours: '350.01')->status);
+        $this->assertSame(DueStatus::NotDue, $calculator->calculate($plan, currentHours: '1449.00')->status);
+        $this->assertSame(DueStatus::Due, $calculator->calculate($plan, currentHours: '1450.00')->status);
+        $this->assertSame(DueStatus::Overdue, $calculator->calculate($plan, currentHours: '1451.00')->status);
     }
 
     public function test_dual_plan_is_due_when_either_trigger_is_reached(): void

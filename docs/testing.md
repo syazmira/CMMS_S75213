@@ -60,10 +60,10 @@ and to either an automated test or an explicitly documented manual check.
 
 | TC | Scenario | Expected | Observed | Result | Evidence |
 |---|---|---|---|---|---|
-| TC01 | Calendar baseline 1 Nov 2026, 30-day interval, observed 30 Nov | Not due; due date 1 Dec | Equivalent fixture: baseline 2 Nov, interval 30; 1 Dec → not due | Pass | `DueCalculationTest::test_calendar_plan_boundaries...` |
-| TC02 | Same plan observed 1 Dec | Due at equality | 2 Dec → `due` | Pass | same test |
-| TC03 | Same plan observed 2 Dec | Overdue by one day | 3 Dec → `overdue` | Pass | same test |
-| TC04 | Hours baseline 1200, interval 250; compare 1449/1450/1451 | Not due / due / overdue | Equivalent fixture: baseline 100; 349.99 / 350.00 / 350.01 | Pass | `DueCalculationTest::test_running_hour_plan_boundaries...` |
+| TC01 | Calendar baseline 1 Nov 2026, 30-day interval, observed 30 Nov | Not due; due date 1 Dec | 30 Nov → `not_due`; due date 1 Dec | Pass | `DueCalculationTest::test_calendar_plan_boundaries...` |
+| TC02 | Same plan observed 1 Dec | Due at equality | 1 Dec → `due` | Pass | same test |
+| TC03 | Same plan observed 2 Dec | Overdue by one day | 2 Dec → `overdue` | Pass | same test |
+| TC04 | Hours baseline 1200, interval 250; compare 1449/1450/1451 | Not due / due / overdue | 1449 → `not_due`; 1450 → `due`; 1451 → `overdue` | Pass | `DueCalculationTest::test_running_hour_plan_boundaries...` |
 | TC05 | Dual plan: date reached, hours below | Due through date | `due`, trigger label `Calendar` | Pass | `DueCalculationTest::test_dual_plan_is_due_when_either_trigger...` |
 | TC06 | Dual plan: hours reached, date before | Due through hours | `due`, trigger label `Running hours` | Pass | same test |
 | TC07 | Cumulative reading lower than previous | Reject; no silent decrease | Technician request rejected; explained Chief correction accepted | Pass | `StockAndMeterTest::test_running_hour_decrease_is_rejected...`, `...explained_decrease...` |
