@@ -22,3 +22,11 @@ docs/deployment.md:84:CLOUDFLARE_TUNNEL_TOKEN=<only when the tunnel is enabled>
    Earlier local commits still contain the retired code fallback string and the old
    documentation line. It is not a live secret and the remote is empty. History
    rewriting/rotation is deferred to the pre-push security review (Phase E).
+
+6. Container rebuild verification
+   docker compose build app
+   docker compose up -d --force-recreate app web
+   GET /login -> 200
+   POST /login as chief@cmms.test -> 302 to /dashboard
+   GET /dashboard -> 200, title "Dashboard · Ship CMMS"
+   Live cmms database after rebuild: 3 users, 6 audit events (unchanged)
