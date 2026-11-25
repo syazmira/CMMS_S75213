@@ -1,0 +1,181 @@
+# Design
+
+## Architecture
+
+One Laravel application serves server-rendered Blade views. There is no separate API,
+SPA or front-end service. Business rules live in services so controllers, policies and
+tests share the same behaviour.
+
+```
+Browser
+  │  session cookie + CSRF
+  ▼
+Nginx (web container)
+  ▼
+PHP-FPM (app container) ── Laravel
+  ├── Middleware: auth, role, verified CSRF
+  ├── Controllers + Form Requests (validation)
+  ├── Policies (authorisation)
+  ├── Services
+  │     ├── MaintenanceDueCalculator
+  │     ├── WorkOrderWorkflow
+  │     ├── StockService
+  │     ├── DashboardMetrics
+  │     └── AuditLogger
+  ├── Eloquent models + enums
+  └── PostgreSQL (private Compose network)
+```
+
+### Service responsibilities
+
+| Service | Responsibility |
+|---|---|
+| `MaintenanceDueCalculator` | Pure read-side due computation for calendar, running-hour and dual plans. Returns a `MaintenanceDueResult` with status, thresholds, flags and reasons. |
+| `WorkOrderWorkflow` | All state changes: open, start, submit, return, close. Locks rows, enforces transitions and roles, advances the baseline once, records history and audit events. |
+| `StockService` | Issue, receive and correct stock inside a transaction with row locking. Prevents negative balances and honours idempotency keys. |
+| `DashboardMetrics` | Reconciles plan due counts and work-order state counts. Each plan contributes to one due bucket only. |
+| `AuditLogger` | Writes actor, action, target, reason and change summary. |
+
+## Data model
+
+```mermaid
+erDiagram
+    VESSELS ||--o{ ASSETS : has
+    ASSETS ||--o{ MAINTENANCE_PLANS : has
+    ASSETS ||--o{ METER_READINGS : records
+    USERS ||--o{ METER_READINGS : records
+    MAINTENANCE_PLANS ||--o{ WORK_ORDERS : generates
+    WORK_ORDERS ||--o{ WORK_ORDER_SUBMISSIONS : has
+    WORK_ORDERS ||--o{ WORK_ORDER_HISTORIES : has
+    WORK_ORDERS ||--o{ SPARE_MOVEMENTS : consumes
+    SPARE_ITEMS ||--o{ SPARE_MOVEMENTS : moves
+    USERS ||--o{ WORK_ORDERS : creates
+    USERS ||--o{ AUDIT_EVENTS : acts
+```
+
+### Tables and key constraints
+
+| Table | Purpose | Notable constraints |
+|---|---|---|
+| `users` | Three roles | `role CHECK IN ('chief_engineer','technician','viewer')` |
+| `vessels` | Ship identity | unique `code` |
+| `assets` | Maintainable equipment | FK to vessel; enums as check constraints; index on vessel/subsystem |
+| `maintenance_plans` | Schedule definition and baseline | trigger enum check; interval > 0; baseline shape check (see below) |
+| `meter_readings` | Cumulative running hours | `reading_hours >= 0`; FK to asset and recorder |
+| `work_orders` | Lifecycle record | state enum; one-active-per-plan partial unique index; submission check; closure check |
+| `work_order_submissions` | Immutable per-submission evidence | completed hours >= 0; FK to work order |
+| `work_order_histories` | State transitions with reason/metadata | FK to work order; JSON metadata |
+| `spare_items` | Stock balance | `quantity >= 0`, `reorder_level >= 0` |
+| `spare_movements` | Stock ledger | `quantity_delta <> 0`; type enum; unique `idempotency_key` |
+| `audit_events` | Append-only audit | actor nullable for system actions; indexed target |
+
+### Baseline shape constraint
+
+A PostgreSQL check constraint prevents a plan from storing a baseline that does not
+match its trigger:
+
+- `calendar`: `interval_days` and `last_completed_on` set; hours columns null.
+- `running_hours`: `interval_hours` and `last_completed_hours` set; date columns null.
+- `dual`: all four set.
+
+This is why a dual plan cannot be activated with a missing baseline even through a
+direct database update; the application additionally returns a field-level error.
+
+### One active work order per plan
+
+```sql
+CREATE UNIQUE INDEX work_orders_one_active_per_plan
+    ON work_orders (maintenance_plan_id)
+    WHERE state IN ('open', 'in_progress', 'submitted');
+```
+
+The service also takes `SELECT … FOR UPDATE` on the plan before creating an order. The
+index is the last line of defence; the service converts a unique violation into the
+domain message "This plan already has an active work order."
+
+### No negative stock
+
+`spare_items.quantity >= 0` is a database check, and `StockService` locks the row and
+rejects an issue larger than the balance before writing. The ledger row and the balance
+change in the same transaction.
+
+## Due-state rules
+
+| Situation | Status |
+|---|---|
+| Threshold not reached | `not_due` |
+| Threshold reached on the day / hour | `due` |
+| Past the threshold | `overdue` |
+| Required baseline or reading absent | `incomplete` |
+
+Dual plans combine the two sides with logical OR. If either side is overdue the result
+is overdue; otherwise if either side is due the result is due. A reached calendar side
+keeps its status even if the hours side cannot be evaluated, and the hours side is
+flagged incomplete. Dashboard totals count each plan once.
+
+## Work-order lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> open: Chief creates
+    open --> in_progress: Assigned Technician or Chief starts
+    in_progress --> submitted: Technician/Chief submits with evidence
+    submitted --> in_progress: Chief returns with reason
+    submitted --> closed: Chief approves
+    closed --> [*]
+```
+
+Closure reads the stored submission values (`completed_on`, `completed_hours`) rather
+than `now()`, updates the plan baseline, stamps the submission as closed and records
+both an audit event and a history row. A second close request is rejected before any
+write, so the baseline cannot advance twice.
+
+## Permission matrix
+
+| Action | Chief Engineer | Technician | Viewer |
+|---|---|---|---|
+| View dashboard, assets, plans, orders, spares, history | yes | yes | yes |
+| View audit trail / export audit CSV | yes | no | no |
+| Create/edit assets and plans | yes | no | no |
+| Create/assign work orders | yes | no | no |
+| Start/submit assigned work order | yes | assigned only | no |
+| Return or close work order | yes | no | no |
+| Record meter reading | yes | yes | no |
+| Issue spare | yes | any active order they may work on | no |
+| Receive/correct stock | yes | no | no |
+| Export plans/orders/spares/history CSV | yes | yes | yes |
+
+Enforcement is layered: route `role:` middleware, policy checks in controllers, and
+service-level guards. A denied request produces 403 before any write.
+
+## Timezone and formatting
+
+- `APP_TIMEZONE=Asia/Kuala_Lumpur`; timestamps are written with timezone-aware columns
+  (`timestampsTz`).
+- Dates are compared as dates, not datetimes, so a threshold day is due for the whole
+  day.
+- Hours are decimal(12,2) and compared at scale 2.
+
+## Request flow example: closing a work order
+
+1. `POST /work-orders/{id}/close` passes `auth` and `role:chief_engineer`.
+2. `WorkOrderPolicy::close` confirms the Chief Engineer role.
+3. `WorkOrderWorkflow::close` opens a transaction and locks the work order.
+4. State is checked (`submitted` only); completion data is re-validated.
+5. The plan row is locked, the order is marked `closed`, the baseline is advanced from
+   the stored completion values, and the latest open submission is stamped closed.
+6. History and audit rows are written in the same transaction.
+7. The user is redirected with a flash message; errors are returned as field errors.
+
+## Deliberate exclusions
+
+- No Livewire/Inertia/Vue; Blade keeps the assignment focused on server-side rules.
+- No in-app AI, QR codes or predictive maintenance.
+- No public API; CSV is the export boundary.
+- No multi-vessel tenancy beyond the vessel FK.
+
+## Known limitations
+
+- Docker/PostgreSQL execution is pending on a host with Docker installed.
+- Browser-driven Playwright verification is pending due to missing Chromium system
+  libraries on the author's host.

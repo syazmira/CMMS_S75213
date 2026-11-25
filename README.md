@@ -1,58 +1,165 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Ship CMMS — MNA4003 (S75213)
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+A small, self-contained Computerised Maintenance Management System for the fictional
+training vessel **MV Northern Resolute**. The application covers planned maintenance
+for a ship's engineering assets: maintenance plans with calendar, running-hour and
+dual triggers; a controlled work-order lifecycle with technician submission and Chief
+Engineer approval; spare-stock control; meter readings; an audit trail; dashboard
+reconciliation and CSV exports.
 
-## About Laravel
+All vessel, asset, plan and history records are **synthetic teaching data**. Nothing
+here represents a real vessel.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Stack
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+| Layer | Choice |
+|---|---|
+| Framework | Laravel 13 (PHP 8.4) |
+| Database | PostgreSQL 18 (tests use a separate `cmms_test` database) |
+| Front end | Blade + Tailwind CSS 4, Vite 8 |
+| Auth | Laravel's built-in session authentication, no starter kit |
+| Local runtime | Docker Compose (PostgreSQL, PHP-FPM app, Nginx) |
+| Tests | PHPUnit 12 |
+| Style | Laravel Pint |
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Features
 
-## Learning Laravel
+- Three roles seeded, no registration: Chief Engineer, Technician, Viewer.
+- Assets grouped by vessel and subsystem, with criticality and service status.
+- Maintenance plans with `calendar`, `running_hours` and `dual` triggers.
+- Due engine: equality is due, one unit past is overdue; dual plans use OR and are
+  counted once. Missing baselines or readings report `incomplete` instead of zero.
+- Work orders: `open → in_progress → submitted → closed`, with
+  `submitted → in_progress` on return. Only one active order per plan, enforced by a
+  PostgreSQL partial unique index.
+- Submission records evidence; closure applies the **actual** completion date and,
+  when relevant, actual running hours to the plan baseline — exactly once.
+- Spare items with issue, receipt and audited correction; negative stock is
+  impossible at the database level.
+- Meter readings reject unexplained cumulative decreases.
+- Audit event for every material action, plus status history and submission history.
+- Dashboard metrics reconciled against the stored plan and work-order state.
+- CSV exports for plans, work orders, spares, closed history and the audit trail
+  (audit export is Chief Engineer only).
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+## Quick start (Docker)
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+Requirements: Docker Engine with the Compose plugin, and Node only if you rebuild
+assets outside the image.
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+cp .env.example .env
+# set APP_KEY and a local DB_PASSWORD / CMMS_DEMO_PASSWORD
+docker compose build
+docker compose up -d
+docker compose exec app php artisan migrate --seed
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+The web UI is served at <http://localhost:8080>. The app container runs migrations on
+startup; seeding is opt-in with `RUN_SEED=true`.
 
-## Contributing
+If you are preparing the `.env` by hand instead of copying:
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```bash
+docker compose run --rm app php artisan key:generate
+```
 
-## Code of Conduct
+### Local (non-Docker) alternative
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+Docker is the supported environment, but the application also runs directly:
 
-## Security Vulnerabilities
+```bash
+composer install
+npm install && npm run build
+php artisan migrate --seed
+php artisan serve
+```
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+Point `DB_CONNECTION`, `DB_HOST`, `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD` at
+your PostgreSQL instance first. SQLite is not a supported release target because the
+integrity constraints are PostgreSQL-specific.
 
-## License
+## Demo accounts
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+| Role | Email | Password |
+|---|---|---|
+| Chief Engineer | `chief@cmms.test` | `CMMS_DEMO_PASSWORD` (fallback `REDACTED`) |
+| Technician | `technician@cmms.test` | same |
+| Viewer | `viewer@cmms.test` | same |
+
+Set `CMMS_DEMO_PASSWORD` locally. Do not commit a real password.
+
+## Seed data
+
+`php artisan db:seed` creates:
+
+- 1 vessel, 10 assets across deck, engine, electrical and auxiliary systems.
+- 8 maintenance plans: 3 calendar, 3 running-hour and 2 dual.
+- Meter readings, including one asset deliberately without a reading so the
+  `incomplete` due state is visible.
+- 6 work orders spanning open, in progress, submitted and closed states.
+- 6 spare items including low-stock and out-of-stock examples with movement history.
+- Audit events for the closed orders and a stock receipt.
+
+Expected dashboard after a fresh seed: 1 due, 4 overdue, 1 incomplete, 2 not due;
+work orders 2 open, 1 in progress, 1 submitted, 2 closed.
+
+## Tests
+
+```bash
+php artisan test --compact
+vendor/bin/pint --dirty --format agent
+```
+
+Tests are organised by behaviour:
+
+- `tests/Feature/DueCalculationTest.php` — trigger boundaries, dual OR, incomplete
+  states, dashboard counting.
+- `tests/Feature/WorkOrderWorkflowTest.php` — full lifecycle, baseline advancement,
+  return, repeated closure, duplicate active order, direct open→closed rejection.
+- `tests/Feature/AuthorizationTest.php` — role permissions and denied writes.
+- `tests/Feature/StockAndMeterTest.php` — stock issue/receipt/correction, insufficient
+  stock, idempotency, meter decrease handling.
+- `tests/Feature/AuthenticationTest.php` — login, logout, rate limiting.
+- `tests/Feature/ReportingTest.php` — CSV exports and dashboard reconciliation.
+
+`phpunit.xml` currently defaults to an in-memory SQLite database for fast local runs.
+The release gate is to run the same suite against PostgreSQL `cmms_test`; see
+`docs/testing.md` for the switch and the current verification status.
+
+## Backup and restore
+
+```bash
+docker/scripts/backup.sh                 # custom-format dump in backups/
+docker/scripts/restore.sh <dump> [db]    # restore into a separate database
+```
+
+Restores target a new database so the live data is never overwritten. See
+`docs/deployment.md`.
+
+## Deployment status
+
+Docker, PostgreSQL and Cloudflare Tunnel artifacts are prepared. Docker was **not
+installed on the author's host** during implementation, so the PostgreSQL and Docker
+paths are documented but not yet executed locally. The public hostname and Cloudflare
+Tunnel are intentionally deferred until the lecturer confirms the hosting
+requirements. No domain, DNS record or tunnel was created.
+
+## Documentation
+
+- `docs/development-plan.md` — approved scope and roadmap.
+- `docs/requirements.md` — vessel, roles, requirements and traceability.
+- `docs/design.md` — architecture, data model, constraints and workflow.
+- `docs/testing.md` — TC01–TC20 mapping, results and evidence.
+- `docs/deployment.md` — Docker, PostgreSQL, backup/restore and Cloudflare steps.
+- `docs/user-guide.md` — role-based task instructions.
+- `docs/demo-script.md` — demonstration plan.
+- `docs/ai-evidence.md` and `docs/ai-decisions/` — AI workflow evidence.
+
+## Limitations
+
+- Docker and PostgreSQL execution are pending on a host with Docker installed.
+- Browser-level Playwright verification is pending because the host lacks the
+  Chromium system dependencies; HTTP and feature-level verification has been done.
+- Optional features (in-app AI, QR codes, predictive maintenance) are out of scope.
+- The student hostname and public HTTPS deployment are not yet available.

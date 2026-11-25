@@ -1,0 +1,136 @@
+# User guide
+
+This guide is for the three demonstration roles on the fictional vessel **MV Northern
+Resolute**. All data is synthetic.
+
+## Sign in
+
+1. Open the application and sign in at `/login`.
+2. Use one of the seeded accounts:
+
+   | Role | Email |
+   |---|---|
+   | Chief Engineer | `chief@cmms.test` |
+   | Technician | `technician@cmms.test` |
+   | Viewer | `viewer@cmms.test` |
+
+3. The password is the local `CMMS_DEMO_PASSWORD` value, or `REDACTED` if the
+   environment does not override it.
+4. After five failed attempts from the same email and address, login is rate limited
+   for a minute.
+5. Use **Sign out** in the header when switching roles.
+
+The header shows only the sections your role can use. Hidden buttons are not the
+security boundary: direct requests are also rejected.
+
+## Chief Engineer
+
+### Review the dashboard
+
+The dashboard shows plan due states and work-order counts. **Due** and **Overdue** are
+separate buckets; a dual-trigger plan is counted once. **Incomplete** means a required
+baseline or meter reading is missing, not that the plan is up to date.
+
+### Create or edit an asset
+
+1. Go to **Assets** → **New asset**.
+2. Enter code, name, subsystem, location, criticality and service status.
+3. Tick **running-hour meter** for machinery whose maintenance is hour-based.
+4. Save. The asset page lists its plans and latest reading.
+
+### Create or edit a maintenance plan
+
+1. Go to **Plans** → **New plan**.
+2. Choose the asset and trigger:
+   - **Calendar**: interval days and last completed date.
+   - **Running hours**: interval hours and last completed hours.
+   - **Dual**: both.
+3. Complete the task description. A dual plan cannot be saved or activated while a
+   baseline is missing; the field is highlighted.
+4. Save. The plan page shows the computed status and next threshold.
+
+### Create and assign a work order
+
+1. Open a plan with status due, overdue or incomplete.
+2. Under **Work orders**, choose a technician and create the order.
+3. A plan can have only one active order. A second attempt is refused with a clear
+   message; the database enforces the same rule.
+
+### Return work
+
+1. Open the submitted order.
+2. Enter a return reason and choose **Return to in progress**.
+3. The previous submission is retained with the reason; the technician can resubmit.
+
+### Approve and close
+
+1. Check the completion date, hours and evidence on the submitted order.
+2. Choose **Approve and close** and confirm.
+3. The plan baseline moves to the **actual** completion values. The order becomes
+   read-only history and appears under **History**.
+
+Closing twice is refused; the baseline does not move twice.
+
+### Spares
+
+- **Spares** lists balances, reorder levels and low/out-of-stock badges.
+- Open an item to see movements. Use **Record a receipt** or **Correct stock level**.
+- Corrections require a reason and are audited. Balances cannot go negative.
+
+### Audit and exports
+
+- **Audit** shows actor, action, record, reason and changes. Only the Chief Engineer
+  can see it.
+- CSV links export plans, work orders, spares, history and the audit trail.
+
+## Technician
+
+### Start and complete work
+
+1. Open **Work orders**; only orders assigned to you are listed for action.
+2. Open the order and choose **Start work**.
+3. When finished, choose **Submit for approval** and provide:
+   - completion date;
+   - running hours at completion (required for hour-based plans);
+   - completion evidence.
+4. If the Chief Engineer returns it, the reason is shown and you can resubmit.
+
+You cannot close an order, return it, manage plans/assets or change stock balances.
+
+### Record a meter reading
+
+1. Go to **Meter readings**.
+2. Choose the asset, enter the cumulative hours and the reading time.
+3. A reading lower than the previous accepted value is rejected. Ask the Chief
+   Engineer to record an explained correction if the meter was replaced.
+
+### Issue a spare
+
+1. Open a spare item, choose an active work order, quantity and optional note.
+2. The issue is refused if the quantity exceeds the balance.
+
+## Viewer
+
+- Can read the dashboard, assets, plans, work orders, spares, meter readings and
+  closed history.
+- Cannot create, edit, start, submit, return, close, issue, receive, correct or open
+  the audit trail.
+- Direct write requests return 403 and leave data unchanged.
+
+## Common validation messages
+
+| Message area | Meaning |
+|---|---|
+| `last_completed_hours` / `last_completed_on` | A dual or hour/date trigger is missing its baseline. |
+| `completion_evidence` | Submission needs a description of the work and result. |
+| `completed_hours` | Hour-based plans need the actual running hours at completion. |
+| `reason` | A return needs a non-empty explanation. |
+| `reading_hours` | The new cumulative reading is lower than the accepted one. |
+| `spare` / `quantity` | The issue exceeds available stock or is not a positive quantity. |
+| `work_order` | The requested transition is not allowed in the current state. |
+
+## Phone use
+
+The layout collapses to a single column and tables scroll horizontally. Use the
+navigation toggle in the header. Forms keep labels above inputs and show validation
+messages under the affected field.

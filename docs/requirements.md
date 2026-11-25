@@ -1,0 +1,97 @@
+# Requirements and traceability
+
+## Context
+
+The system is a shipboard CMMS for the fictional training vessel **MV Northern
+Resolute** (student ID S75213). It is a teaching artefact; every vessel, asset, plan,
+reading and work order is synthetic.
+
+The operational problem is that planned maintenance on a ship is easy to lose track of
+when some tasks are due by calendar date and others by running hours, while completion
+evidence, spare usage and approvals have to remain traceable for inspection.
+
+## Actors
+
+| Role | Responsibilities |
+|---|---|
+| Chief Engineer | Owns the maintenance programme: assets, plans, work allocation, returns, approvals, closure, stock receipt/correction, audit review. |
+| Technician | Carries out assigned work: starts, submits with evidence, records meter readings, issues spares for work they may perform. |
+| Viewer | Read-only oversight for the demonstration: plans, assets, work orders, stock, history. |
+
+There is no public registration. Three accounts are seeded.
+
+## Functional requirements
+
+| ID | Requirement |
+|---|---|
+| R1 | Users authenticate with email and password. A Viewer cannot perform any write action, including direct HTTP requests. |
+| R2 | The Chief Engineer can create and edit assets and maintenance plans. Technicians and Viewers cannot. |
+| R3 | A plan uses exactly one trigger type: calendar (`interval_days`), running hours (`interval_hours`), or dual (both). |
+| R4 | Due status is computed from the stored baseline: threshold − 1 is not due, threshold is due, threshold + 1 is overdue. Calendar uses days; hours use 0.01 precision. |
+| R5 | A dual plan is due when either trigger is reached, and is counted once in dashboard totals. |
+| R6 | A missing calendar baseline or missing meter reading is reported as `incomplete`, never treated as zero. A reached calendar trigger still reports due/overdue on a dual plan while flagging the hours side incomplete. |
+| R7 | A plan cannot be activated with a trigger baseline missing. The field error must identify the missing value. |
+| R8 | Work orders follow `open → in_progress → submitted → closed`; the only backward edge is `submitted → in_progress` (return). Any other transition is rejected without changing state or baseline. |
+| R9 | Only the Chief Engineer creates work orders and assigns them. Only the assigned Technician or the Chief Engineer starts/submits. Only the Chief Engineer returns or closes. |
+| R10 | At most one active (`open`, `in_progress`, `submitted`) work order may exist per plan. The rule survives direct database writes. |
+| R11 | Submission requires a completion date and completion evidence; running-hour plans also require completed hours. Submission does not change the plan baseline. |
+| R12 | Closure applies the actual completion date, and actual completed hours where the trigger uses them, to the plan baseline. Repeating closure has no second effect and does not duplicate history. |
+| R13 | A return requires a non-empty reason, preserves the previous submission and its reason, and returns the order to `in_progress`. |
+| R14 | Stock can be issued against active work orders, received, or corrected. An issue cannot exceed available stock and no balance may become negative. Every movement records actor, quantity, type, time and reference. |
+| R15 | Repeating the same stock issue with the same idempotency key does not deduct twice. |
+| R16 | Meter readings are cumulative; a decrease is rejected unless an authorised correction records a reason. |
+| R17 | Material actions (create, start, submit, return, close, baseline advance, stock movement, plan/asset update) write an audit event with actor, target, reason and change summary. |
+| R18 | The dashboard reconciles plan due states and work-order states with stored data. |
+| R19 | Plans, work orders, spares, closed history and audit events can be exported as CSV. The audit export is Chief Engineer only. |
+| R20 | Closed work orders and their completion evidence remain readable as history. |
+| R21 | The release runs on PostgreSQL, with a separate `cmms_test` database for the automated suite, and is reproducible with Docker Compose. |
+| R22 | Secrets (database password, demo password, tunnel token) are supplied by the environment and are not committed. |
+
+## Non-functional requirements
+
+- Server-side enforcement: hiding a control is not a permission check.
+- Denied requests must leave no partial update.
+- Timestamps are stored with timezone; the application timezone is
+  `Asia/Kuala_Lumpur`.
+- The interface is usable on a phone-width viewport for deck use.
+- Validation errors are shown next to the relevant field.
+
+## Assumptions
+
+1. Interval semantics are "baseline + interval". A 30-day plan completed on 1 November
+   is due on 1 December; a 250-hour plan last completed at 1200 hours is due at 1450.
+2. Running hours are cumulative for the asset and come from the latest accepted meter
+   reading. A meter replacement is an exceptional, explained correction.
+3. One vessel is modelled. The schema keeps a vessel foreign key so the scope can grow
+   without reshaping the data.
+4. The plan baseline is updated only on approved closure, not on submission, so a
+   returned job does not silently reset the schedule.
+5. The fictional vessel and its data are acceptable for assessment; no real ship data
+   is used.
+
+## Traceability
+
+| Requirement | Implementation | Verification |
+|---|---|---|
+| R1 | `Auth\LoginController`, `EnsureUserRole`, policies | `AuthenticationTest`, `AuthorizationTest` |
+| R2 | `AssetController`, `MaintenancePlanController`, `role:chief_engineer` routes | `AuthorizationTest` |
+| R3 | `TriggerType`, plan form request, DB check constraint | `DueCalculationTest` |
+| R4 | `MaintenanceDueCalculator` | `DueCalculationTest::...boundaries...` (TC01–TC04) |
+| R5 | `MaintenanceDueCalculator`, `DashboardMetrics` | `DueCalculationTest` dual tests (TC05, TC06) |
+| R6 | `MaintenanceDueCalculator` incomplete flags | `DueCalculationTest` missing-reading tests |
+| R7 | `MaintenancePlanRequest` required-if rules | `DueCalculationTest::test_dual_plan_activation...` (TC08) |
+| R8 | `WorkOrderWorkflow::ensureState`, controller guards | `WorkOrderWorkflowTest` (TC14) |
+| R9 | `WorkOrderPolicy`, route role middleware, service checks | `AuthorizationTest`, `WorkOrderWorkflowTest` (TC11–TC13) |
+| R10 | Partial unique index + `lockForUpdate` + `QueryException` mapping | `WorkOrderWorkflowTest` duplicate tests (TC09) |
+| R11 | `SubmitWorkOrderRequest`, `WorkOrderWorkflow::submit` | `WorkOrderWorkflowTest` (TC15) |
+| R12 | `WorkOrderWorkflow::close` | `WorkOrderWorkflowTest` lifecycle + repeated closure (TC10) |
+| R13 | `ReturnWorkOrderRequest`, `WorkOrderWorkflow::returnToProgress` | `WorkOrderWorkflowTest` (TC13) |
+| R14 | `StockService`, stock policies, DB checks | `StockAndMeterTest` (TC16) |
+| R15 | `spare_movements.idempotency_key` | `StockAndMeterTest` repeated issue |
+| R16 | `StoreMeterReadingRequest`, `MeterReadingController` | `StockAndMeterTest` (TC07) |
+| R17 | `AuditLogger`, `WorkOrderWorkflow`, stock service | `ReportingTest` audit export, feature assertions |
+| R18 | `DashboardMetrics`, dashboard view | `ReportingTest` reconciliation |
+| R19 | `ReportController` | `ReportingTest` |
+| R20 | `history.index`, closed state retention | `WorkOrderWorkflowTest`, `ReportingTest` |
+| R21 | Dockerfile, Compose, PostgreSQL migrations | Pending Docker execution; see `docs/testing.md` |
+| R22 | `.env.example`, env-based seed password | Review only; no secret in repository |

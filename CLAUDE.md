@@ -146,3 +146,63 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 - Run `vendor/bin/phpunit` to call the test runner directly. It accepts the same file path and `--filter=testName` arguments.
 
 </laravel-boost-guidelines>
+
+=== ship cmms project rules ===
+
+# Ship CMMS Project Rules
+
+## Purpose and scope
+
+- This repository is a student assignment: a fictional ship CMMS for vessel `MV Northern Resolute` (student ID `S75213`).
+- All vessel, asset, plan, reading and history data is synthetic teaching data. Never present it as real fleet data.
+- Mandatory rubric scope comes first: scheduling rules, work-order lifecycle with approval, spares, permissions, audit, PostgreSQL, Docker, tests and documentation. Do not add optional features (in-app AI, QR codes, predictive maintenance) without approval.
+- Treat the assignment PDFs, rubric and duplicate reference copies as read-only inputs. Do not edit, move or rename them.
+
+## Database rules
+
+- The primary database is PostgreSQL. A separate `cmms_test` database is used by the automated suite.
+- Keep migrations portable to PostgreSQL. Do not use SQLite-only SQL, and do not rely on column modifiers PostgreSQL ignores.
+- Preserve the partial unique index that allows only one active work order per maintenance plan.
+- Use database constraints for integrity that must survive direct writes; use form requests for user-facing validation. Both are required where the rubric says so.
+- Never run `migrate:fresh` against anything but the local development or test database. Ask before touching a database that may contain real input.
+
+## Commands
+
+```bash
+docker compose up -d --build          # local stack (db, app, web)
+docker compose exec app php artisan migrate --seed
+docker compose exec app php artisan test --compact
+docker compose exec app vendor/bin/pint --dirty --format agent
+docker compose exec app php artisan db:seed
+docker/scripts/backup.sh               # custom-format pg_dump into backups/
+docker/scripts/restore.sh <file>       # restore into a separate database
+npm run dev                           # Vite during local development
+npm run build                         # required before browser checks
+```
+
+- Run Pest/PHPUnit through `php artisan test --compact` and narrow with a file path or `--filter`.
+- Run Pint before finalising any PHP change.
+
+## Roles and lifecycle
+
+- Roles: `chief_engineer`, `technician`, `viewer`. Three seeded accounts only; no registration.
+- Chief Engineer: manage assets and plans, create/assign work orders, return, approve and close, receive/correct stock, read the audit trail.
+- Technician: view, start and submit assigned work orders, record meter readings, issue spares against work they may work on.
+- Viewer: read-only. Every write must be denied on the server, not only hidden in Blade.
+- Lifecycle: `open` → `in_progress` → `submitted` → `closed`, with `submitted` → `in_progress` on return. No other transitions.
+- Submission never moves the plan baseline. Closure applies the actual completion date and, for running-hour triggers, the actual completed hours, exactly once.
+
+## Data and secrets
+
+- Never commit real credentials, tunnel tokens or production connection strings. Demo seeds read `CMMS_DEMO_PASSWORD`; keep the `.env` value local.
+- Do not create users, assets or plans outside seeders/factories for demonstration unless the user asks.
+- Label synthetic records clearly (`Synthetic teaching scenario`).
+
+## Verification and review
+
+- Prove behaviour with tests, not tinker scripts. Boundary tests belong in `tests/Feature/DueCalculationTest.php`; lifecycle effects in `tests/Feature/WorkOrderWorkflowTest.php`.
+- Use the `cmms-schedule-review` skill when touching due calculation, intervals, meter readings or baselines.
+- For a scoped implementation, use the `cmms-builder` subagent; for a read-only check, use the `cmms-reviewer` subagent.
+- Use Laravel Boost `database-schema` and `database-query` for read-only inspection of the live schema.
+- Use Playwright to verify the real application after UI changes; capture evidence under `docs/evidence/`.
+- Documentation lives in `docs/`. Do not create new top-level documentation files without a reason.

@@ -1,0 +1,20 @@
+HTTP smoke test — 2026-11-26T00:49:15+08:00
+App: http://127.0.0.1:8000 (local php artisan serve, seeded SQLite dev database)
+Login: chief@cmms.test -> HTTP 302 (302 = authenticated redirect)
+GET /plans -> 200
+GET /assets -> 200
+GET /work-orders -> 200
+GET /work-orders/1 -> 200
+GET /spares -> 200
+GET /spares/1 -> 200
+GET /meter-readings -> 200
+GET /history -> 200
+GET /audit -> 200
+GET /plans/create -> 200
+GET /assets/create -> 200
+GET /plans/1/edit -> 200
+GET /reports/plans.csv -> 200 (9 lines)
+GET /reports/work-orders.csv -> 200 (7 lines)
+GET /reports/spares.csv -> 200 (7 lines)
+GET /reports/history.csv -> 200 (3 lines)
+GET /reports/audit.csv -> 200 (6 lines)
