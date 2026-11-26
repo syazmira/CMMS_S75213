@@ -54,13 +54,15 @@ this configuration at the development database.
 
 ## Summary of the recorded run
 
-- 46 tests, 46 passed, 196 assertions against PostgreSQL 18.7 / `cmms_test`.
+- 48 tests, 48 passed, 202 assertions against PostgreSQL 18.7 / `cmms_test`.
 - Container evidence: `docs/evidence/phpunit-postgresql-docker-2026-11-26.txt`.
 - JUnit XML: `docs/evidence/phpunit-postgresql-2026-11-26.xml`.
 - SQLite quick-run evidence: `docs/evidence/phpunit-2026-11-26.txt`.
 - Docker/PostgreSQL schema evidence: `docs/evidence/postgresql-schema-2026-11-26.txt`.
 - HTTP page and CSV smoke test through Nginx: `docs/evidence/http-smoke-docker-postgresql-2026-11-26.txt`.
 - Phase A demo-password hardening and secret scan: `docs/evidence/phase-a-security-2026-11-26.txt`.
+- Phase B Playwright role, lifecycle and responsive run:
+  `docs/evidence/phase-b-browser-2026-11-26.txt`.
 
 ## TC01–TC20
 
@@ -129,20 +131,41 @@ HTTP status checks for every role-facing page and every CSV export are recorded 
 `docs/evidence/http-smoke-docker-postgresql-2026-11-26.txt` for the Docker/Nginx stack
 (and `docs/evidence/http-smoke-2026-11-26.txt` for the earlier host run).
 
-Playwright browser verification is **not yet executed**. The MCP server starts but the
-host is missing Chromium system libraries; installing them requires interactive sudo
-(`npx playwright install-deps chrome-for-testing`). Once available, the planned checks
-are: login as each role; Chief creates and assigns; Technician starts and submits;
-Chief returns with a reason; Technician resubmits; Chief closes; dashboard and baseline
-update; Viewer direct writes denied; mobile layout and validation feedback.
+Playwright browser verification was executed on 2026-11-26 against an isolated
+`cmms_browser` database and a temporary app instance at `http://127.0.0.1:8081`.
+Playwright 1.65.1 with Chromium was used; `npx playwright install-deps --dry-run
+chromium` reported all system dependencies installed.
+
+The walkthrough performed and checked:
+
+- login as Chief Engineer, Technician and Viewer;
+- Chief creates and assigns a work order;
+- Technician starts it and submits date, running hours and evidence;
+- the plan baseline stays unchanged at submission;
+- Chief returns the order with a reason and the Technician resubmits;
+- Chief closes the order; the baseline advances once (300.00 -> 812.50 h) and
+  the next threshold becomes 1312.50 h;
+- Viewer direct POSTs to `/plans` and `/work-orders` return 403 and `/audit`
+  returns a 403 page;
+- server-side validation errors appear on the New plan form;
+- desktop 1440x900, tablet 768x1024 and mobile 390x844 layouts were checked.
+
+One real UI defect was found and fixed: the dashboard overflowed horizontally at
+390 px because the wide plans table forced the `xl:col-span-2` grid item wider
+than the viewport. Adding `min-w-0` to both dashboard grid sections removed the
+overflow; all listed pages now measure no horizontal overflow.
+
+Screenshots and the detailed log are recorded in
+`docs/evidence/phase-b-browser-2026-11-26.txt`; console output is in
+`docs/evidence/phase-b-console-errors.txt`. The only console errors are the three
+intentional forbidden requests.
 
 ## Pending verification before submission
 
 1. Repeat TC19 from a literal clean checkout using only the README (the images were
    built from this working tree; no host-local dependencies were needed at runtime).
-2. Install Chromium dependencies and perform the Playwright walkthrough; capture
-   screenshots under `docs/evidence/`.
-3. After the lecturer confirms hosting, run TC20 from a second device.
+2. After the lecturer confirms hosting, run TC20 from a second device.
 
-Docker/PostgreSQL execution, the full PostgreSQL suite, restart persistence and
-backup/restore are complete and recorded above.
+Docker/PostgreSQL execution, the full PostgreSQL suite, restart persistence,
+backup/restore and the Phase B Playwright walkthrough are complete and recorded
+above.

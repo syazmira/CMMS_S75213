@@ -1,0 +1,146 @@
+Phase B browser and responsive evidence — 2026-11-26
+====================================================
+
+Environment
+-----------
+- Playwright 1.65.1 (npx playwright --version).
+- Chromium and Chromium Headless Shell installed for 1.65.1.
+- `npx playwright install-deps --dry-run chromium` reports:
+  "All system dependencies are installed."
+- Browser target: http://127.0.0.1:8081 (temporary `php artisan serve` in the
+  app image).
+- Database: isolated PostgreSQL database `cmms_browser`, migrated and seeded
+  (3 users, 10 assets, 8 plans, 6 work orders before the walkthrough).
+- The verified `cmms` database was not used and was not modified.
+
+Role and lifecycle walkthrough
+------------------------------
+Users: chief@cmms.test, technician@cmms.test, viewer@cmms.test.
+The password was supplied from the local environment only.
+
+1. Chief Engineer
+   - Signed in; dashboard showed 4 overdue, 1 due, 1 incomplete, 4 active.
+   - Opened PLN-005 (running hours, due at 800.00 h) and created WO-7,
+     assigned to Deck Technician. UI: "Work order created."
+   - Outcome: WO-7 state `open`, created_by = Chief Engineer (1).
+
+2. Technician
+   - Signed in; the Audit trail navigation link was absent (role-scoped).
+   - Started WO-7. Outcome: `open -> in_progress`, started_by = 2.
+   - Submitted completion date 2026-11-26, running hours 812.50 and written
+     evidence. UI: "Work submitted for approval."
+   - Database after submission: state `submitted`, submitted_at set,
+     completed_hours 812.50.
+   - Plan baseline after submission: last_completed_hours still 300.00
+     (submission did not advance the baseline, as required).
+
+3. Chief Engineer review
+   - Returned WO-7 with the reason
+     "Evidence photo missing from the submission pack. Please attach the
+     filter replacement record and resubmit."
+   - Outcome: `submitted -> in_progress`; UI: "Work order returned to the
+     technician."; return reason stored and shown.
+
+4. Technician resubmission
+   - Updated the evidence text and resubmitted.
+   - Outcome: state `submitted` at 2026-11-26 12:00:10 UTC; baseline still
+     300.00.
+
+5. Chief Engineer closure
+   - Accepted the confirmation dialog and closed WO-7.
+   - UI: "Work order closed and the maintenance baseline advanced."
+   - Outcome: state `closed`, approved_by_id = 1, closed_at set.
+   - Plan PLN-005 baseline advanced 300.00 -> 812.50 hours exactly once.
+   - Next running-hour threshold: 812.50 + 500.00 = 1312.50 h.
+   - Audit trail contains exactly one `maintenance_plan.baseline_advanced`
+     event (id 12) and one `work_order.closed` event (id 11).
+
+Recorded history for WO-7 (from work_order_histories):
+  (none)      -> open        actor 1
+  open        -> in_progress actor 2
+  in_progress -> submitted   actor 2
+  submitted   -> in_progress actor 1
+  in_progress -> submitted   actor 2
+  submitted   -> closed      actor 1
+
+This is the exact set of allowed transitions; no other transition was possible
+from the UI.
+
+Permissions
+-----------
+Viewer session:
+- No "New plan" action and no "Audit trail" navigation link were rendered.
+- Direct POST /plans returned 403.
+- Direct POST /work-orders returned 403.
+- Direct GET /audit returned a 403 "Forbidden" page.
+- No database write occurred.
+
+Server-side validation
+----------------------
+Chief Engineer submitted the New plan form with trigger `calendar` but no
+interval or last-completed date. The form redisplayed with:
+  - "The interval days field is required when trigger type is calendar."
+  - "The last completed on field is required when trigger type is calendar."
+This proves validation is enforced on the server, not only in the browser.
+
+Responsive layout
+-----------------
+Tested at 390 x 844 (mobile), 768 x 1024 (tablet) and 1440 x 900 (desktop).
+
+A real defect was found and fixed during this phase:
+- The dashboard had horizontal overflow at 390 x 844:
+  document scrollWidth 429 px vs clientWidth 375 px.
+- Cause: the `xl:col-span-2` dashboard grid item kept `min-width: auto`, so the
+  wide "Plans requiring attention" table forced the grid column wider than the
+  viewport even though the table sits in an `overflow-x-auto` wrapper.
+- Fix: added `min-w-0` to both dashboard grid sections in
+  `resources/views/dashboard.blade.php`, then rebuilt the app image.
+- Re-measured after the fix: 375/375, no overflow.
+
+Final overflow results (document scrollWidth / clientWidth):
+  /dashboard      375/375   no overflow
+  /assets         375/375   no overflow
+  /plans          375/375   no overflow
+  /plans/5        375/375   no overflow
+  /meter-readings 375/375   no overflow
+  /work-orders    375/375   no overflow
+  /work-orders/7  375/375   no overflow
+  /spares         375/375   no overflow
+  /history        390/390   no overflow
+  /audit          375/375   no overflow
+Tablet 768 x 1024: dashboard, plans and work-order detail all 753/753,
+no overflow.
+
+Console and network
+-------------------
+- No JavaScript exceptions and no failed CSS/JS assets.
+- The only console errors were the three intentional forbidden requests:
+  POST /plans (403), POST /work-orders (403), GET /audit (403).
+  Log: docs/evidence/phase-b-console-errors.txt
+
+Screenshots
+-----------
+- phase-b-chief-dashboard-desktop.png
+- phase-b-chief-created-work-order.png
+- phase-b-technician-submitted.png
+- phase-b-chief-returned-work-order.png
+- phase-b-chief-closed-baseline-advanced.png
+- phase-b-plans-after-baseline-advance.png
+- phase-b-plan-validation-errors.png
+- phase-b-viewer-plans-read-only.png
+- phase-b-viewer-audit-forbidden.png
+- phase-b-dashboard-mobile-390x844.png
+- phase-b-plans-mobile-390x844.png
+- phase-b-work-order-mobile-390x844.png
+- phase-b-plans-tablet-768x1024.png
+- phase-b-plans-desktop-1440x900.png
+
+Limitations
+-----------
+- This is browser evidence for the isolated `cmms_browser` demonstration
+  database, not the verified `cmms` database, which was deliberately left
+  untouched.
+- The Playwright input layer stopped delivering mouse events once during the
+  long session; closing and reopening the browser restored normal clicking. The
+  application itself continued to respond, and the complete workflow above was
+  executed with real clicks and form input after that restart.

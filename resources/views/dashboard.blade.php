@@ -25,7 +25,7 @@
     </div>
 
     <div class="mt-6 grid gap-6 xl:grid-cols-3">
-        <section class="xl:col-span-2">
+        <section class="min-w-0 xl:col-span-2">
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
                     <div>
@@ -90,7 +90,7 @@
             </div>
         </section>
 
-        <section class="space-y-6">
+        <section class="min-w-0 space-y-6">
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-200 px-5 py-4">
                     <h2 class="font-semibold text-slate-900">Low stock</h2>
