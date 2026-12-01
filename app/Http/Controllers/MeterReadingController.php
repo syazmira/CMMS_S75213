@@ -30,6 +30,8 @@ class MeterReadingController extends Controller
 
     public function store(StoreMeterReadingRequest $request, AuditLogger $auditLogger): RedirectResponse
     {
+        $this->authorize('create', MeterReading::class);
+
         $asset = Asset::findOrFail($request->integer('asset_id'));
         $reading = (string) $request->input('reading_hours');
         $latest = $asset->latestMeterReading;

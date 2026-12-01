@@ -17,8 +17,9 @@ evidence, spare usage and approvals have to remain traceable for inspection.
 | Chief Engineer | Owns the maintenance programme: assets, plans, work allocation, returns, approvals, closure, stock receipt/correction, audit review. |
 | Technician | Carries out assigned work: starts, submits with evidence, records meter readings, issues spares for work they may perform. |
 | Viewer | Read-only oversight for the demonstration: plans, assets, work orders, stock, history. |
+| Storekeeper | Owns the stores domain: receives stock, corrects stock with a mandatory reason, issues spares against any active work order, and reads maintenance data. Cannot touch the work-order lifecycle, edit plans or assets, record meter readings, or open the audit trail. *(Lecturer-approved Stage 1 scope change.)* |
 
-There is no public registration. Three accounts are seeded.
+There is no public registration. Four accounts are seeded.
 
 ## Functional requirements
 
@@ -46,6 +47,7 @@ There is no public registration. Three accounts are seeded.
 | R20 | Closed work orders and their completion evidence remain readable as history. |
 | R21 | The release runs on PostgreSQL, with a separate `cmms_test` database for the automated suite, and is reproducible with Docker Compose. |
 | R22 | Secrets (database password, demo password, tunnel token) are supplied by the environment and are not committed. |
+| R23 | The Storekeeper can receive stock, correct stock with a mandatory reason and issue spares against any active work order. A Storekeeper cannot create, assign, start, submit, return or close work orders, edit plans or assets, record meter readings, or read the audit trail. Existing Chief Engineer, Technician and Viewer permissions are unchanged. *(Lecturer-approved scope change, Stage 1.)* |
 
 ## Non-functional requirements
 
@@ -95,3 +97,4 @@ There is no public registration. Three accounts are seeded.
 | R20 | `history.index`, closed state retention | `WorkOrderWorkflowTest`, `ReportingTest` |
 | R21 | Dockerfile, Compose, PostgreSQL migrations | Docker/PostgreSQL run, restart and backup/restore recorded in `docs/testing.md` |
 | R22 | `.env.example`, env-based seed password | Review only; no secret in repository |
+| R23 | `UserRole::Storekeeper`, `SpareItemPolicy`, `StockService`, `role:` routes, `MeterReadingPolicy`, `UserSeeder` | `StorekeeperAuthorizationTest`, `DemoUserSeederTest`, Stage 1 Playwright evidence |

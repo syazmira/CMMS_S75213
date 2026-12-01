@@ -36,6 +36,10 @@ final class StockService
             throw new DomainException('You can only record spares against a work order assigned to you.');
         }
 
+        if (! in_array($actor->role, [UserRole::ChiefEngineer, UserRole::Technician, UserRole::Storekeeper], true)) {
+            throw new DomainException('Your role cannot record spare issues.');
+        }
+
         if (! $workOrder->isActive()) {
             throw new DomainException('Spares can only be issued to an active work order.');
         }
@@ -98,8 +102,8 @@ final class StockService
 
     public function receive(SpareItem $spareItem, User $actor, string $quantity, ?string $note = null): SpareMovement
     {
-        if ($actor->role !== UserRole::ChiefEngineer) {
-            throw new DomainException('Only the Chief Engineer can record stock receipts.');
+        if (! in_array($actor->role, [UserRole::ChiefEngineer, UserRole::Storekeeper], true)) {
+            throw new DomainException('Only the Chief Engineer or Storekeeper can record stock receipts.');
         }
 
         if (bccomp($quantity, '0', 2) <= 0) {
@@ -131,8 +135,8 @@ final class StockService
 
     public function correct(SpareItem $spareItem, User $actor, string $newQuantity, string $reason): SpareMovement
     {
-        if ($actor->role !== UserRole::ChiefEngineer) {
-            throw new DomainException('Only the Chief Engineer can correct stock levels.');
+        if (! in_array($actor->role, [UserRole::ChiefEngineer, UserRole::Storekeeper], true)) {
+            throw new DomainException('Only the Chief Engineer or Storekeeper can correct stock levels.');
         }
 
         if (trim($reason) === '') {

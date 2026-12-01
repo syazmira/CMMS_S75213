@@ -1,0 +1,100 @@
+Stage 1 Storekeeper verification — 2026-12-02
+================================================
+
+Scope: lecturer-approved Stage 1 only (Storekeeper role). Stage 2 and all other
+proposed roles were NOT implemented. The verified `cmms` database was not touched.
+
+1. Automated tests
+------------------
+SQLite (default):
+  php artisan test --compact
+  -> 56 tests, 56 passed, 248 assertions (baseline before Stage 1: 48 tests / 202 assertions)
+
+PostgreSQL (cmms_test):
+  php artisan test --configuration=phpunit.pgsql.xml --compact
+  -> 56 tests, 56 passed, 248 assertions
+
+New tests: tests/Feature/StorekeeperAuthorizationTest.php (8 tests)
+  - reads all main pages, audit trail forbidden
+  - receive stock (movement + audit event attributed to Storekeeper)
+  - correct stock with mandatory reason (reason missing -> error, quantity unchanged)
+  - issue against an active work order not assigned to them
+  - work-order lifecycle denied (403, state and history unchanged)
+  - plans/assets/meter-readings denied (403)
+  - technician and viewer stock denials unchanged
+Updated: tests/Feature/DemoUserSeederTest.php expects 4 users incl. storekeeper.
+
+Pint: vendor/bin/pint --dirty --format agent -> clean (only an unused import fix
+in the new MeterReadingPolicy was applied).
+
+2. Migration verification (scratch database, not `cmms`)
+---------------------------------------------------------
+CREATE DATABASE cmms_stage1_check OWNER cmms;
+php artisan migrate  -> ..._add_role_to_users_table DONE, ..._expand_role_check_for_storekeeper DONE
+
+Constraint def after migration:
+  CHECK (((role)::text = ANY ((ARRAY['chief_engineer','technician','viewer','storekeeper'])::text[])))
+
+Probe inserts:
+  INSERT ... role='storekeeper' -> INSERT 0 1 (accepted)
+  INSERT ... role='hacker'      -> ERROR: new row for relation "users" violates check constraint "users_role_check"
+
+cmms_stage1_check was dropped afterwards.
+
+3. Browser walkthrough (isolated database `cmms_stage1_browser`, app on 127.0.0.1:8081)
+---------------------------------------------------------------------------------------
+Seeded: 4 users, 3 active work orders, 6 spare items.
+
+Storekeeper (storekeeper@cmms.test):
+  - Signed in; sidebar has no Audit trail link; dashboard renders.
+  - /spares/1 shows all three stock forms (receipt, correction, issue).
+  - Receipt: quantity 5, note "Stage 1 browser verification delivery"
+    -> "Stock receipt recorded."; SP-001 12.00 -> 17.00 pcs;
+       movement receipt +5.00 by user 4; audit_events spare_item.received by user 4.
+  - /audit -> 403 Forbidden. /plans/create -> 403 Forbidden.
+  - /meter-readings -> "Record a reading" form absent (screenshot
+    stage1-storekeeper-meter-readings-no-form.png).
+  - 0 console errors.
+
+Regression after Stage 1:
+  - Chief: meter-reading form visible; audit link present; receipt/correction/issue visible.
+  - Technician: meter-reading form visible; issue form visible; receipt/correction hidden; no audit link.
+  - Viewer: issue/receipt/correction forms hidden; no audit link; meter form hidden.
+  - 0 console errors across the walkthrough.
+
+Evidence screenshots (docs/evidence/):
+  stage1-storekeeper-dashboard.png
+  stage1-storekeeper-spare-forms.png
+  stage1-storekeeper-receipt-success.png
+  stage1-storekeeper-meter-readings-no-form.png
+
+4. Main database check
+----------------------
+cmms: 3 users, 6 audit events, 6 work orders — unchanged (verified before cleanup).
+
+5. Cleanup
+----------
+Temporary container cmms-stage1-app removed; databases cmms_stage1_browser and
+cmms_stage1_check dropped; browser closed. Only main stack containers remain up.
+
+6. Files changed (Stage 1)
+--------------------------
+  app/Enums/UserRole.php                        (+Storekeeper case + label)
+  app/Policies/SpareItemPolicy.php              (issue/manage allow storekeeper)
+  app/Policies/MeterReadingPolicy.php           (new: create = chief|technician)
+  app/Http/Controllers/MeterReadingController.php (authorize create)
+  app/Services/StockService.php                 (receive/correct allow storekeeper; issue role list)
+  routes/web.php                                (spares.issue, work-orders.spares.issue,
+                                                 spares.receive, spares.correct add storekeeper)
+  resources/views/spares/show.blade.php         (@can('manage', $spareItem))
+  resources/views/meter-readings/index.blade.php (@can('create', MeterReading::class))
+  database/migrations/2026_12_02_000000_expand_role_check_for_storekeeper.php (new)
+  database/factories/UserFactory.php            (+storekeeper state)
+  database/seeders/UserSeeder.php               (+storekeeper@cmms.test)
+  tests/Feature/StorekeeperAuthorizationTest.php (new)
+  tests/Feature/DemoUserSeederTest.php          (3 -> 4 users)
+  docs/requirements.md, docs/design.md, docs/testing.md, docs/user-guide.md,
+  docs/ai-decisions/08-storekeeper-stage1.md (new), README.md, AGENTS.md
+
+Not changed: MaintenanceDueCalculator, WorkOrderWorkflow, work-order lifecycle,
+baseline rules, existing three-role permissions.

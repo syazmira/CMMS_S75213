@@ -107,7 +107,7 @@
                 </div>
             @endunless
 
-            @if (auth()->user()->isChiefEngineer())
+            @can('manage', $spareItem)
                 <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                     <h3 class="font-semibold text-slate-900">Record a receipt</h3>
                     <form method="POST" action="{{ route('spares.receive', $spareItem) }}" class="mt-3 space-y-3">
@@ -137,7 +137,7 @@
                         </button>
                     </form>
                 </div>
-            @endif
+            @endcan
         </section>
     </div>
 @endsection

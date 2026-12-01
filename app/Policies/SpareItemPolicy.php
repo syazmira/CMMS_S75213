@@ -33,11 +33,15 @@ class SpareItemPolicy
             return false;
         }
 
-        return $user->role === UserRole::ChiefEngineer || $workOrder->assigned_to_id === $user->getKey();
+        if (in_array($user->role, [UserRole::ChiefEngineer, UserRole::Storekeeper], true)) {
+            return true;
+        }
+
+        return $user->role === UserRole::Technician && $workOrder->assigned_to_id === $user->getKey();
     }
 
     public function manage(User $user, ?SpareItem $spareItem = null): bool
     {
-        return $user->role === UserRole::ChiefEngineer;
+        return in_array($user->role, [UserRole::ChiefEngineer, UserRole::Storekeeper], true);
     }
 }

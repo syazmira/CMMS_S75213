@@ -56,6 +56,13 @@ class UserFactory extends Factory
         ]);
     }
 
+    public function storekeeper(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'role' => UserRole::Storekeeper,
+        ]);
+    }
+
     /**
      * Indicate that the model's email address should be unverified.
      */

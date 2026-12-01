@@ -185,10 +185,11 @@ npm run build                         # required before browser checks
 
 ## Roles and lifecycle
 
-- Roles: `chief_engineer`, `technician`, `viewer`. Three seeded accounts only; no registration.
+- Roles: `chief_engineer`, `technician`, `viewer`, `storekeeper` (lecturer-approved Stage 1). Four seeded accounts only; no registration.
 - Chief Engineer: manage assets and plans, create/assign work orders, return, approve and close, receive/correct stock, read the audit trail.
 - Technician: view, start and submit assigned work orders, record meter readings, issue spares against work they may work on.
 - Viewer: read-only. Every write must be denied on the server, not only hidden in Blade.
+- Storekeeper: receive/correct stock, issue spares against any active work order, read-only elsewhere; no lifecycle, plan/asset, meter-reading or audit access.
 - Lifecycle: `open` → `in_progress` → `submitted` → `closed`, with `submitted` → `in_progress` on return. No other transitions.
 - Submission never moves the plan baseline. Closure applies the actual completion date and, for running-hour triggers, the actual completed hours, exactly once.
 

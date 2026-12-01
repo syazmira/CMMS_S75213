@@ -67,16 +67,16 @@ Route::middleware('auth')->group(function (): void {
         ->middleware('role:chief_engineer')
         ->name('work-orders.close');
     Route::post('/work-orders/{workOrder}/spares/{spareItem}', [WorkOrderController::class, 'issueSpare'])
-        ->middleware('role:chief_engineer,technician')
+        ->middleware('role:chief_engineer,technician,storekeeper')
         ->name('work-orders.spares.issue');
 
     Route::get('/spares', [SpareItemController::class, 'index'])->name('spares.index');
     Route::get('/spares/{spareItem}', [SpareItemController::class, 'show'])->name('spares.show');
     Route::post('/spares/{spareItem}/issue', [SpareItemController::class, 'issue'])
-        ->middleware('role:chief_engineer,technician')
+        ->middleware('role:chief_engineer,technician,storekeeper')
         ->name('spares.issue');
 
-    Route::middleware('role:chief_engineer')->group(function (): void {
+    Route::middleware('role:chief_engineer,storekeeper')->group(function (): void {
         Route::post('/spares/{spareItem}/receive', [SpareItemController::class, 'receive'])->name('spares.receive');
         Route::post('/spares/{spareItem}/correct', [SpareItemController::class, 'correct'])->name('spares.correct');
     });

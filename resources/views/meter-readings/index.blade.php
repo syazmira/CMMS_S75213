@@ -66,7 +66,7 @@
         </section>
 
         <section>
-            @unless (auth()->user()->isViewer())
+            @can('create', \App\Models\MeterReading::class)
                 <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                     <h2 class="font-semibold text-slate-900">Record a reading</h2>
                     <p class="mt-1 text-xs text-slate-500">Readings cannot decrease unless the Chief Engineer records an explained correction.</p>
@@ -113,7 +113,7 @@
                 <div class="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-600 shadow-sm">
                     Viewer accounts are read-only. Meter readings are recorded by the Chief Engineer or a technician.
                 </div>
-            @endunless
+            @endcan
         </section>
     </div>
 @endsection

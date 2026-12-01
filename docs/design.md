@@ -57,7 +57,7 @@ erDiagram
 
 | Table | Purpose | Notable constraints |
 |---|---|---|
-| `users` | Three roles | `role CHECK IN ('chief_engineer','technician','viewer')` |
+| `users` | Four roles | `role CHECK IN ('chief_engineer','technician','viewer','storekeeper')` |
 | `vessels` | Ship identity | unique `code` |
 | `assets` | Maintainable equipment | FK to vessel; enums as check constraints; index on vessel/subsystem |
 | `maintenance_plans` | Schedule definition and baseline | trigger enum check; interval > 0; baseline shape check (see below) |
@@ -132,21 +132,23 @@ write, so the baseline cannot advance twice.
 
 ## Permission matrix
 
-| Action | Chief Engineer | Technician | Viewer |
-|---|---|---|---|
-| View dashboard, assets, plans, orders, spares, history | yes | yes | yes |
-| View audit trail / export audit CSV | yes | no | no |
-| Create/edit assets and plans | yes | no | no |
-| Create/assign work orders | yes | no | no |
-| Start/submit assigned work order | yes | assigned only | no |
-| Return or close work order | yes | no | no |
-| Record meter reading | yes | yes | no |
-| Issue spare | yes | any active order they may work on | no |
-| Receive/correct stock | yes | no | no |
-| Export plans/orders/spares/history CSV | yes | yes | yes |
+| Action | Chief Engineer | Technician | Viewer | Storekeeper |
+|---|---|---|---|---|
+| View dashboard, assets, plans, orders, spares, history | yes | yes | yes | yes |
+| View audit trail / export audit CSV | yes | no | no | no |
+| Create/edit assets and plans | yes | no | no | no |
+| Create/assign work orders | yes | no | no | no |
+| Start/submit assigned work order | yes | assigned only | no | no |
+| Return or close work order | yes | no | no | no |
+| Record meter reading | yes | yes | no | no |
+| Issue spare | yes | any active order they may work on | no | any active work order |
+| Receive/correct stock | yes | no | no | yes (correction requires a reason) |
+| Export plans/orders/spares/history CSV | yes | yes | yes | yes |
 
 Enforcement is layered: route `role:` middleware, policy checks in controllers, and
-service-level guards. A denied request produces 403 before any write.
+service-level guards. A denied request produces 403 before any write. The Storekeeper
+column is the lecturer-approved Stage 1 change (requirement R23); the other three
+columns are unchanged from the original three-role design.
 
 ## Timezone and formatting
 

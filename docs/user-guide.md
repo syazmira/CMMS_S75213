@@ -1,6 +1,6 @@
 # User guide
 
-This guide is for the three demonstration roles on the fictional vessel **MV Northern
+This guide is for the four demonstration roles on the fictional vessel **MV Northern
 Resolute**. All data is synthetic.
 
 ## Sign in
@@ -13,6 +13,7 @@ Resolute**. All data is synthetic.
    | Chief Engineer | `chief@cmms.test` |
    | Technician | `technician@cmms.test` |
    | Viewer | `viewer@cmms.test` |
+   | Storekeeper | `storekeeper@cmms.test` |
 
 3. The password is the value configured in `CMMS_DEMO_PASSWORD` for the environment.
    It is not stored in the repository; use the credentials provided through the approved
@@ -117,6 +118,20 @@ You cannot close an order, return it, manage plans/assets or change stock balanc
 - Cannot create, edit, start, submit, return, close, issue, receive, correct or open
   the audit trail.
 - Direct write requests return 403 and leave data unchanged.
+
+## Storekeeper
+
+*(Lecturer-approved Stage 1 scope change.)*
+
+- Can receive stock on any spare item (quantity and optional reference note).
+- Can correct a stock level with a mandatory `reason`; without one the form is
+  rejected and the quantity is unchanged.
+- Can issue spares against **any** active work order, not only one assigned to them.
+- Can read the dashboard, assets, plans, work orders, spares, meter readings and
+  history pages.
+- Cannot create, assign, start, submit, return or close work orders, edit plans or
+  assets, record meter readings, or open the audit trail. Direct requests return 403
+  and leave data unchanged.
 
 ## Common validation messages
 

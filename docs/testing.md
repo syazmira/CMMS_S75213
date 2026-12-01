@@ -54,7 +54,9 @@ this configuration at the development database.
 
 ## Summary of the recorded run
 
-- 48 tests, 48 passed, 202 assertions against PostgreSQL 18.7 / `cmms_test`.
+- 56 tests, 56 passed, 248 assertions against PostgreSQL 18.7 / `cmms_test`
+  (48 tests / 202 assertions before the lecturer-approved Stage 1 Storekeeper
+  expansion, which added 8 tests; see `docs/evidence/stage1-storekeeper-2026-12-02.txt`).
 - Container evidence: `docs/evidence/phpunit-postgresql-docker-2026-11-26.txt`.
 - JUnit XML: `docs/evidence/phpunit-postgresql-2026-11-26.xml`.
 - SQLite quick-run evidence: `docs/evidence/phpunit-2026-11-26.txt`.
@@ -69,6 +71,9 @@ this configuration at the development database.
   `docs/evidence/tc18-restored-workflow-2026-12-02.txt`.
 - Phase E pre-push secret review, history purge, password rotation and release
   push: `docs/evidence/phase-e-release-2026-12-02.txt`.
+- Stage 1 Storekeeper implementation, migration verification, test runs and
+  isolated Playwright walkthrough: `docs/evidence/stage1-storekeeper-2026-12-02.txt`
+  (with screenshots `docs/evidence/stage1-storekeeper-*.png`).
 
 ## TC01–TC20
 
@@ -96,6 +101,7 @@ and to either an automated test or an explicitly documented manual check.
 | TC17 | Save a record, restart services, reload | Record persists with correct values | Stock receipt recorded, services restarted, quantity/movement/audit read back unchanged | Pass | `docs/evidence/restart-persistence-2026-11-26.txt` |
 | TC18 | Restore a backup into a separate database | Counts and key values agree, and the restored data is usable | Custom dump restored into `cmms_restore_check` with matching counts, constraints and index; a temporary app instance then logged in as Chief, recorded a stock receipt (SP-001 13.00 → 15.00, movement and audit written) and Viewer writes were refused with 403; scratch database dropped afterwards | Pass | `docs/evidence/backup-restore-2026-11-26.txt`, `docs/evidence/tc18-restored-workflow-2026-12-02.txt` |
 | TC19 | Follow README in a clean environment | Build, migrate, seed, login and workflow succeed | Literal clean checkout exported with `git archive` (no vendor, node_modules or .env); images built, migrated and seeded on PostgreSQL; Chief login, work-order create → start → submit → close completed, baseline advanced 300.00 → 850.00 h, and all pages plus five CSV exports returned 200 | Pass | `docs/evidence/tc19-clean-checkout-2026-12-02.txt` |
+| TC21 | Storekeeper walkthrough in a browser | Permitted stock actions succeed; denied actions return 403; meter-reading form hidden | Login as `storekeeper@cmms.test` on an isolated database: receipt of 5 units recorded (SP-001 12.00 → 17.00, movement + audit event written by user 4), `/audit` and `/plans/create` returned 403, meter-reading "Record a reading" form absent while still visible for Chief and Technician, Technician/Viewer stock denials unchanged, 0 console errors | Pass | `docs/evidence/stage1-storekeeper-2026-12-02.txt`, `docs/evidence/stage1-storekeeper-*.png` |
 | TC20 | Final student hostname from a second device | HTTPS release, login and role behaviour correct | Deferred until lecturer confirms hostname/hosting | Pending | — |
 
 ## Additional automated coverage
@@ -118,6 +124,13 @@ and to either an automated test or an explicitly documented manual check.
 | Idempotent stock issue | `StockAndMeterTest` |
 | CSV content and audit permission | `ReportingTest` |
 | Inactive plan cannot receive work | `AuthorizationTest` |
+| Storekeeper can receive stock and the audit event names the Storekeeper | `StorekeeperAuthorizationTest` |
+| Storekeeper correction requires a reason | `StorekeeperAuthorizationTest` |
+| Storekeeper issues against an active order they do not own | `StorekeeperAuthorizationTest` |
+| Storekeeper denied the whole work-order lifecycle (403, state unchanged) | `StorekeeperAuthorizationTest` |
+| Storekeeper denied plans, assets and meter readings (403) | `StorekeeperAuthorizationTest` |
+| Storekeeper denied the audit trail and audit CSV | `StorekeeperAuthorizationTest` |
+| Technician and Viewer stock denials unchanged after Stage 1 | `StorekeeperAuthorizationTest` |
 
 ## Dashboard reconciliation
 
