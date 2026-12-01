@@ -63,6 +63,10 @@ this configuration at the development database.
 - Phase A demo-password hardening and secret scan: `docs/evidence/phase-a-security-2026-11-26.txt`.
 - Phase B Playwright role, lifecycle and responsive run:
   `docs/evidence/phase-b-browser-2026-11-26.txt`.
+- TC19 literal clean-checkout build, seed, login and full workflow:
+  `docs/evidence/tc19-clean-checkout-2026-12-02.txt`.
+- TC18 restored-database login and permitted/denied actions:
+  `docs/evidence/tc18-restored-workflow-2026-12-02.txt`.
 
 ## TC01–TC20
 
@@ -88,8 +92,8 @@ and to either an automated test or an explicitly documented manual check.
 | TC15 | Submit without required completion details | Reject; previous state preserved | Evidence error; state remains `in_progress`; no submission | Pass | `WorkOrderWorkflowTest::test_submission_without_evidence...` |
 | TC16 | Issue 3 units when 2 in stock | Reject; balances and movements consistent | `spare` error; quantity 2.00; no movement | Pass | `StockAndMeterTest::test_insufficient_stock_is_rejected...` |
 | TC17 | Save a record, restart services, reload | Record persists with correct values | Stock receipt recorded, services restarted, quantity/movement/audit read back unchanged | Pass | `docs/evidence/restart-persistence-2026-11-26.txt` |
-| TC18 | Restore a backup into a separate database | Counts and key values agree | Custom dump restored into `cmms_restore_check`; all counts and the marker matched; constraints and index restored | Pass | `docs/evidence/backup-restore-2026-11-26.txt` |
-| TC19 | Follow README in a clean environment | Build, migrate, seed, login and workflow succeed | Fresh images built, migrations ran on PostgreSQL, seed and login and all pages/CSV passed through Nginx; a literal clean-checkout rerun is still worthwhile | Pass (Docker) | `docs/evidence/http-smoke-docker-postgresql-2026-11-26.txt` |
+| TC18 | Restore a backup into a separate database | Counts and key values agree, and the restored data is usable | Custom dump restored into `cmms_restore_check` with matching counts, constraints and index; a temporary app instance then logged in as Chief, recorded a stock receipt (SP-001 13.00 → 15.00, movement and audit written) and Viewer writes were refused with 403; scratch database dropped afterwards | Pass | `docs/evidence/backup-restore-2026-11-26.txt`, `docs/evidence/tc18-restored-workflow-2026-12-02.txt` |
+| TC19 | Follow README in a clean environment | Build, migrate, seed, login and workflow succeed | Literal clean checkout exported with `git archive` (no vendor, node_modules or .env); images built, migrated and seeded on PostgreSQL; Chief login, work-order create → start → submit → close completed, baseline advanced 300.00 → 850.00 h, and all pages plus five CSV exports returned 200 | Pass | `docs/evidence/tc19-clean-checkout-2026-12-02.txt` |
 | TC20 | Final student hostname from a second device | HTTPS release, login and role behaviour correct | Deferred until lecturer confirms hostname/hosting | Pending | — |
 
 ## Additional automated coverage
@@ -162,10 +166,9 @@ intentional forbidden requests.
 
 ## Pending verification before submission
 
-1. Repeat TC19 from a literal clean checkout using only the README (the images were
-   built from this working tree; no host-local dependencies were needed at runtime).
-2. After the lecturer confirms hosting, run TC20 from a second device.
+1. After the lecturer confirms hosting, run TC20 from a second device.
 
 Docker/PostgreSQL execution, the full PostgreSQL suite, restart persistence,
-backup/restore and the Phase B Playwright walkthrough are complete and recorded
+backup/restore (including a working restored database), the Phase B Playwright
+walkthrough and the TC19 clean-checkout reproduction are complete and recorded
 above.

@@ -87,7 +87,7 @@ Use the seeded **in progress** order (WO-3, PLN-004) or create a fresh one.
 | How do you stop two active orders? | Service lock plus a partial unique index; a concurrent insert fails and is mapped to a clear message. |
 | What happens with a missing meter reading? | The plan is `incomplete`, not zero and not silently skipped. A dual plan still reports a reached calendar trigger. |
 | Are permissions only in the UI? | No. Route middleware, policies and service guards; tests assert 403 and unchanged data. |
-| What is not finished? | Docker/PostgreSQL execution, backup restore evidence, Playwright screenshots and the deferred public hostname. State them plainly. |
+| What is not finished? | Only the deferred public hostname/HTTPS (TC20), pending lecturer confirmation. Docker/PostgreSQL, backup restore, clean-checkout TC19, restored-database workflow and Playwright screenshots are all recorded. State them plainly. |
 | How is stock kept correct? | Row lock, balance check, ledger row and balance in one transaction; idempotency key stops double submits. |
 
 ## Fallback evidence

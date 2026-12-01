@@ -181,8 +181,11 @@ confirms the hosting requirements. No domain, DNS record or tunnel was created.
 
 ## Limitations
 
-- Browser-level Playwright verification is pending because the host lacks the
-  Chromium system dependencies; HTTP, feature and PostgreSQL-level verification is done.
-- A literal clean-checkout rerun of TC19 is still worthwhile before submission.
+- Browser-level Playwright verification is complete: the role workflow, lifecycle,
+  validation feedback, Viewer 403s and desktop/tablet/mobile layouts were checked and
+  recorded in `docs/evidence/phase-b-browser-2026-11-26.txt`.
+- A literal clean-checkout TC19 run and a restored-database workflow (TC18) are
+  recorded in `docs/evidence/tc19-clean-checkout-2026-12-02.txt` and
+  `docs/evidence/tc18-restored-workflow-2026-12-02.txt`.
 - Optional features (in-app AI, QR codes, predictive maintenance) are out of scope.
 - The student hostname and public HTTPS deployment are not yet available.

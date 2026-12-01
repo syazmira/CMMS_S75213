@@ -31,8 +31,10 @@ review boundary tests.
 
 Laravel Boost was used for read-only schema and data inspection and for documentation
 lookups. No Boost tool used here writes to the database or the filesystem. Playwright
-MCP was configured for browser verification but could not start because the host lacks
-the Chromium system libraries; that limitation is recorded rather than hidden.
+MCP was configured for browser verification; it initially could not start because the
+host lacked the Chromium system libraries, and once those dependencies were installed
+the full walkthrough was executed and recorded in
+`docs/evidence/phase-b-browser-2026-11-26.txt`.
 
 ## Decision records
 

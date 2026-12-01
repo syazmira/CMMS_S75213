@@ -1,0 +1,76 @@
+TC18 restored-database workflow evidence — 2026-12-02
+======================================================
+
+Goal
+----
+Show that a backup restored into a separate database is not just
+row-compatible but actually usable: a real login, one permitted action and one
+denied action, executed against the restored data through the application.
+
+Method
+------
+1. Created database `cmms_restore_check` in the running PostgreSQL 18 container
+   (`cmms_s75213-db-1`) as user `cmms`.
+2. Restored the recorded custom-format dump
+   `backups/cmms-20261126-014843.dump` with:
+   `pg_restore -U cmms -d cmms_restore_check --no-owner --exit-on-error`
+   Exit status 0.
+3. Started a temporary application instance against the restored database:
+   `docker compose run -d --name cmms-restore-app --publish 127.0.0.1:8082:8000
+   -e DB_DATABASE=cmms_restore_check -e RUN_MIGRATIONS=false -e RUN_SEED=false
+   app php artisan serve --host=0.0.0.0 --port=8000`
+   Migrations and seeding were disabled so the instance used only restored data.
+4. Executed login, a permitted write and two denied writes over HTTP.
+
+Restore result
+--------------
+Counts immediately after restore (all matching the recorded TC18 values):
+
+  users 3 | vessels 1 | assets 10 | maintenance_plans 8 | work_orders 6
+  spare_items 6 | spare_movements 4 | audit_events 6
+
+Application result
+------------------
+| Step | HTTP | Outcome |
+|---|---|---|
+| GET /login | 200 | sign-in page served |
+| POST /login as chief@cmms.test | 302 | redirected to /dashboard |
+| GET /dashboard | 200 | title "Dashboard · Ship CMMS" |
+| POST /spares/1/receive (quantity 2, note) as chief | 302 | permitted stock receipt |
+| POST /plans as viewer | 403 | "Forbidden" |
+| POST /work-orders as viewer | 403 | "Forbidden" |
+| GET /plans, /work-orders, /spares, /audit as chief | 200 | pages served |
+
+Data checks against `cmms_restore_check` after the run:
+
+- SP-001 quantity 13.00 -> 15.00 (receipt applied exactly once).
+- spare_movements 4 -> 5.
+- audit_events 6 -> 7; new event `spare_item.received` (actor = chief).
+- maintenance_plans still 8 and work_orders still 6: the Viewer's denied POSTs
+  created nothing.
+
+Isolation and cleanup
+---------------------
+- The restored database, the temporary app instance and the workflow were
+  completely separate from the verified `cmms` database, which remained at
+  3 users / 8 plans / 6 work orders / 6 audit events.
+- The temporary `cmms-restore-app` container was stopped and removed.
+- `cmms_restore_check` was dropped.
+- No application or schema changes were made.
+
+Reproduction commands
+---------------------
+```bash
+docker compose exec -T db psql -U cmms -d postgres \
+  -c "CREATE DATABASE cmms_restore_check OWNER cmms;"
+docker compose exec -T db pg_restore -U cmms -d cmms_restore_check \
+  --no-owner --exit-on-error < backups/<file>.dump
+docker compose run -d --name cmms-restore-app \
+  --publish 127.0.0.1:8082:8000 \
+  -e DB_DATABASE=cmms_restore_check -e RUN_MIGRATIONS=false -e RUN_SEED=false \
+  app php artisan serve --host=0.0.0.0 --port=8000
+# ... login, permitted write, denied writes ...
+docker stop cmms-restore-app && docker rm cmms-restore-app
+docker compose exec -T db psql -U cmms -d postgres \
+  -c "DROP DATABASE IF EXISTS cmms_restore_check;"
+```

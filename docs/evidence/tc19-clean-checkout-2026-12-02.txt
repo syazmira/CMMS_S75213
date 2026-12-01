@@ -1,0 +1,92 @@
+TC19 clean-checkout reproduction evidence — 2026-12-02
+========================================================
+
+Goal
+----
+Prove that a person following only the README, starting from the tracked
+repository contents, can build, migrate, seed, log in and run a full
+maintenance workflow.
+
+Method
+------
+1. Exported the tracked files of the release commit with
+   `git archive HEAD | tar -x -C /tmp/tc19-checkout` (293 files, no untracked
+   files, no host `vendor/`, no `node_modules/`, no `.env`, no backups).
+2. Created `.env` from `.env.example` with a fresh `APP_KEY`, a fresh local
+   `DB_PASSWORD`, a fresh `CMMS_DEMO_PASSWORD`, `APP_PORT=8090`,
+   `DB_FORWARD_PORT=5433`, `COMPOSE_PROJECT_NAME=cmms_tc19`,
+   `APP_URL=http://localhost:8090` and `RUN_SEED=true`.
+   The password was written to a local scratch file only; it is not committed.
+3. `docker compose build` — both images built (279 build log lines).
+4. `docker compose up -d db app web` — PostgreSQL 18 healthy, app migrated and
+   seeded, Nginx on port 8090.
+5. Ran an HTTP workflow with curl and a cookie jar (no application code
+   changes, no host-side database access).
+
+Build result
+------------
+- `app` Built, `web` Built.
+- Build log: 279 lines; only Docker layer steps, no host dependency warnings.
+
+Seed result (app container log)
+-------------------------------
+UserSeeder, VesselSeeder, AssetSeeder, MaintenancePlanSeeder,
+MeterReadingSeeder, WorkOrderSeeder, SpareItemSeeder, AuditEventSeeder —
+all DONE. Database contents after seed: 3 users, 8 plans, 6 work orders,
+6 audit events.
+
+Workflow result (HTTP through Nginx on :8090)
+----------------------------------------------
+| Step | HTTP | Outcome |
+|---|---|---|
+| POST /login as chief@cmms.test | 302 | redirected to /dashboard |
+| POST /work-orders (plan 5, assigned to technician) | 302 | WO-7 created |
+| POST /work-orders/7/start as technician | 302 | started |
+| POST /work-orders/7/submit (2026-12-02, 850.00 h, evidence) | 302 | submitted |
+| POST /login as chief again | 302 | /dashboard |
+| POST /work-orders/7/close | 302 | closed, baseline advanced |
+
+Read-back from the tc19 database:
+
+- work_orders id 7: state `closed`, completed_on 2026-12-02,
+  completed_hours 850.00, approved_by_id 1.
+- maintenance_plans id 5: last_completed_hours 300.00 -> 850.00,
+  interval_hours 500.00, next threshold 1350.00.
+- work_order_histories for WO-7: exactly four transitions
+  (none->open, open->in_progress, in_progress->submitted, submitted->closed).
+- audit_events: `work_order.closed` and one
+  `maintenance_plan.baseline_advanced` recorded for plan 5.
+
+Page and CSV smoke through the clean stack (chief session):
+  /dashboard, /assets, /plans, /meter-readings, /work-orders, /spares,
+  /history, /audit = 200
+  /reports/plans.csv, /reports/work-orders.csv, /reports/spares.csv,
+  /reports/history.csv, /reports/audit.csv = 200
+
+Isolation
+---------
+- Separate Compose project `cmms_tc19`, separate images
+  (`cmms_tc19-app`, `cmms_tc19-web`), separate PostgreSQL volume, ports 8090
+  and 5433.
+- The verified `cmms` database and the `cmms_s75213` stack were not used by
+  this run and were not modified.
+
+Reproduction commands
+---------------------
+```bash
+git archive HEAD | tar -x -C /tmp/tc19-checkout
+cd /tmp/tc19-checkout
+cp .env.example .env          # then set APP_KEY, DB_PASSWORD,
+                              # CMMS_DEMO_PASSWORD, APP_PORT=8090,
+                              # DB_FORWARD_PORT=5433, APP_URL,
+                              # COMPOSE_PROJECT_NAME=cmms_tc19
+docker compose build
+docker compose up -d db app web
+```
+
+Limitation
+----------
+The first attempt used `/tmp/cmms_tc19`; that directory was cleared by the host
+between sessions, which removed the scratch `.env` and password file. The run
+was repeated from a fresh archive at `/tmp/tc19-checkout` and completed
+successfully. No application defect was involved.

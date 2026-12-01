@@ -255,10 +255,12 @@ Do not depend on a secret that exists only in an AI session or on the author's m
 
 ## Limitations
 
-- Docker and PostgreSQL have been executed and verified locally; a literal clean
-  checkout rerun of TC19 is still worthwhile.
-- Browser-level Playwright verification is pending because the host lacks the Chromium
-  system libraries; HTTP and PostgreSQL-level checks are recorded.
+- Docker and PostgreSQL have been executed and verified locally, including a literal
+  clean-checkout TC19 build, seed, login and full workflow
+  (`docs/evidence/tc19-clean-checkout-2026-12-02.txt`).
+- Browser-level Playwright verification is complete for the role workflow, lifecycle,
+  validation feedback, Viewer 403s and responsive layouts
+  (`docs/evidence/phase-b-browser-2026-11-26.txt`).
 - Cloudflare and the student hostname are intentionally not configured yet.
 - Roles and cluster-wide PostgreSQL objects are cluster state, not part of a single
   database dump; recreate them as part of provisioning.

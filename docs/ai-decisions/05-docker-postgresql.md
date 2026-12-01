@@ -93,5 +93,8 @@ Evidence:
 - `docs/evidence/restart-persistence-2026-11-26.txt`
 - `docs/evidence/backup-restore-2026-11-26.txt`
 
-Remaining: Playwright browser walkthrough (Chromium system libraries still missing) and
-the deferred public hostname/Cloudflare work.
+Remaining at the time of this record: the Playwright browser walkthrough (Chromium
+system libraries were still missing) and the deferred public hostname/Cloudflare work.
+The browser walkthrough was completed afterwards — see
+`docs/evidence/phase-b-browser-2026-11-26.txt`; only the public hostname remains
+deferred.

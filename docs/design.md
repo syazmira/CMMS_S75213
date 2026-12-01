@@ -178,5 +178,7 @@ service-level guards. A denied request produces 403 before any write.
 
 - Docker/PostgreSQL execution and backup/restore are verified locally (see
   `docs/testing.md`).
-- Browser-driven Playwright verification is pending due to missing Chromium system
-  libraries on the author's host.
+- Browser-driven Playwright verification is complete; screenshots and the run log are
+  in `docs/evidence/phase-b-browser-2026-11-26.txt`.
+- The public hostname and HTTPS deployment remain deferred pending lecturer
+  confirmation.
