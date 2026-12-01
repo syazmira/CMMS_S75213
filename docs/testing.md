@@ -67,6 +67,8 @@ this configuration at the development database.
   `docs/evidence/tc19-clean-checkout-2026-12-02.txt`.
 - TC18 restored-database login and permitted/denied actions:
   `docs/evidence/tc18-restored-workflow-2026-12-02.txt`.
+- Phase E pre-push secret review, history purge, password rotation and release
+  push: `docs/evidence/phase-e-release-2026-12-02.txt`.
 
 ## TC01–TC20
 

@@ -1,0 +1,85 @@
+Phase E release preparation evidence — 2026-12-02
+==================================================
+
+Goal
+----
+Prepare the verified local release for submission to GitHub: review the
+repository for secrets, remove the retired demo-password fallback from history,
+rotate the live demo password, then tag and push the release.
+
+1. Pre-push security review
+---------------------------
+Checks run against every commit (`git log --all -p`) and against the tracked
+file list (`git ls-files`):
+
+- `.env`, `*.dump`, `*.sql`, `*.pem`, `id_rsa` — never tracked (0 matches).
+- Tracked working tree — no password, API key, token or private-key patterns.
+- `backups/`, `.playwright-mcp/`, `.env` confirmed ignored via `git check-ignore`.
+- Remote `origin/main` contained only the coordinator's initial assignment files
+  (6 files: rubric, manual, templates and Windows Zone.Identifier companions);
+  local history was merged into it with `--allow-unrelated-histories`, keeping
+  the original root commit `27bdd1c` intact.
+- Finding: the retired demo-password fallback value (its literal is deliberately
+  not reproduced in this file) still appeared in three earlier local commits
+  (introduced in `aec6f3e` and `41d66b4`, removed in `9ca4fc8`). Decided — with
+  the user's approval — to purge it so that the pushed archive contains no
+  password values at all. It is referred to below only as "the retired literal".
+
+2. History purge
+----------------
+- Full mirror backup of the repository taken first at
+  `/tmp/cmms-pre-rewrite.git` (kept outside the repository).
+- Rewrote all references with `git filter-branch -f --tree-filter`, running a
+  `sed` substitution that replaced every occurrence of the retired literal with
+  the string `REDACTED`, across all refs (`--tag-name-filter cat -- --all`).
+  The exact shell line is not reproduced here because it embeds the literal.
+- Removed the `refs/original/*` backups, expired reflogs and pruned objects
+  (`git reflog expire --expire=now --all; git gc --prune=now`).
+- Result: a full-history grep for the retired literal → 0 matches; a second
+  scan for common token/key patterns → 0 matches.
+- The root commit `cfa029f` and the coordinator's `27bdd1c` kept their original
+  SHAs (neither ever contained the string). Rewritten SHAs are the local
+  history only; no other clone existed, and no documentation file referenced
+  any rewritten SHA (only `cfa029f`, unchanged).
+- Tree integrity check: `HEAD^{tree}` before and after the rewrite is identical
+  (`2b8c723f062660ee6030876e50f33329bf299fef`) — the purge changed historical
+  blobs only; the submitted working tree is byte-for-byte the reviewed one.
+
+3. Demo password rotation (live `cmms` database)
+------------------------------------------------
+- A fresh `CMMS_DEMO_PASSWORD` was generated and written to the local `.env`
+  only (the value is never printed or committed).
+- The `app` container was recreated to pick up the new environment value and
+  `php artisan db:seed --class=UserSeeder --force` was run; `UserSeeder` uses
+  `updateOrCreate` on the three seeded emails, so only the password hashes
+  changed (3 users, roles and names untouched).
+- Verification against `http://127.0.0.1:8080`:
+  - new password, chief@cmms.test → HTTP 302 to `/dashboard` (accepted);
+  - old password, chief@cmms.test → HTTP 302 back to `/login` (rejected).
+- `cmms` contents after rotation: 3 users, 6 audit events — no other writes.
+- Automated tests are unaffected: `phpunit.xml` and `phpunit.pgsql.xml` supply
+  their own test-only demo password.
+
+4. Release verification (post-purge)
+------------------------------------
+- Pint: passed.
+- SQLite suite: 48 tests, 48 passed, 202 assertions.
+- PostgreSQL `cmms_test` suite: 48 tests, 48 passed, 202 assertions.
+- `git status`: clean; tracked-file secret scan: 0 matches.
+
+5. Push
+-------
+- `git push --dry-run origin main` → fast-forward `27bdd1c..b05a685`
+  (no force required; the coordinator's initial commit is an ancestor).
+- `git push origin main` → succeeded; `git ls-remote --heads origin` confirms
+  `refs/heads/main` now points at the rewritten history (initial commit
+  `27bdd1c` preserved as an ancestor).
+- Release tag `v1.0.0` marks the final release commit (the exact SHA can be
+  read with `git rev-parse v1.0.0^{}` locally and on the remote) and is pushed
+  with `git push origin v1.0.0`.
+
+Not included (deferred)
+-----------------------
+- Public hostname, Cloudflare Tunnel and TC20 second-device HTTPS check remain
+  deferred until the lecturer confirms the approved hostname. No public URL is
+  claimed by this release.
