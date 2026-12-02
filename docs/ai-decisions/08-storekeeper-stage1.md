@@ -55,6 +55,8 @@ invalid role still fails the constraint.
 - Test suite grows from 48 to 56 tests (248 assertions) on both SQLite and
   PostgreSQL; `DemoUserSeederTest` now expects four users.
 - A fourth seeded account, `storekeeper@cmms.test`, shares
-  `CMMS_DEMO_PASSWORD` with the other demo accounts.
+  `CMMS_DEMO_PASSWORD` with the other demo accounts. All four seeded accounts share
+  `CMMS_DEMO_PASSWORD`; separate per-account credentials are recommended for any real
+  deployment.
 - The permission matrix in `docs/design.md` gained a Storekeeper column; other
   columns are unchanged.

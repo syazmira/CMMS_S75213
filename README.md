@@ -24,7 +24,8 @@ here represents a real vessel.
 
 ## Features
 
-- Four roles seeded, no registration: Chief Engineer, Technician, Viewer, Storekeeper.
+- Five roles seeded, no registration: Chief Engineer, Technician, Viewer, Storekeeper,
+  Maintenance Supervisor.
 - Assets grouped by vessel and subsystem, with criticality and service status.
 - Maintenance plans with `calendar`, `running_hours` and `dual` triggers.
 - Due engine: equality is due, one unit past is overdue; dual plans use OR and are

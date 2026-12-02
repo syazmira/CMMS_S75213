@@ -18,8 +18,9 @@ evidence, spare usage and approvals have to remain traceable for inspection.
 | Technician | Carries out assigned work: starts, submits with evidence, records meter readings, issues spares for work they may perform. |
 | Viewer | Read-only oversight for the demonstration: plans, assets, work orders, stock, history. |
 | Storekeeper | Owns the stores domain: receives stock, corrects stock with a mandatory reason, issues spares against any active work order, and reads maintenance data. Cannot touch the work-order lifecycle, edit plans or assets, record meter readings, or open the audit trail. *(Lecturer-approved Stage 1 scope change.)* |
+| Maintenance Supervisor | Oversees execution: assigns and reassigns work orders in `open` and `in_progress` state to active Technicians only, and returns submitted work orders to `in_progress` with a mandatory reason. Cannot close work orders (Chief Engineer only), create or start/submit work, or manage assets, plans, stock, meter readings or audit records. *(Lecturer-approved Stage 2 scope change.)* |
 
-There is no public registration. Four accounts are seeded.
+There is no public registration. Five accounts are seeded.
 
 ## Functional requirements
 
@@ -48,6 +49,7 @@ There is no public registration. Four accounts are seeded.
 | R21 | The release runs on PostgreSQL, with a separate `cmms_test` database for the automated suite, and is reproducible with Docker Compose. |
 | R22 | Secrets (database password, demo password, tunnel token) are supplied by the environment and are not committed. |
 | R23 | The Storekeeper can receive stock, correct stock with a mandatory reason and issue spares against any active work order. A Storekeeper cannot create, assign, start, submit, return or close work orders, edit plans or assets, record meter readings, or read the audit trail. Existing Chief Engineer, Technician and Viewer permissions are unchanged. *(Lecturer-approved scope change, Stage 1.)* |
+| R24 | The Maintenance Supervisor can assign and reassign work orders only in `open` and `in_progress` state, and only to an **active** user whose role is Technician; inactive users and users with any other role are rejected. Assignment is validated, runs inside a transaction with row locks and writes an audit event. The Supervisor can return a `submitted` work order to `in_progress` with a mandatory reason and an audit event. The Supervisor cannot close work orders (closure stays Chief Engineer-only) and cannot create/start/submit work orders or manage assets, plans, stock, meter readings or audit records. All other roles keep their existing permissions. *(Lecturer-approved scope change, Stage 2.)* |
 
 ## Non-functional requirements
 
@@ -98,3 +100,4 @@ There is no public registration. Four accounts are seeded.
 | R21 | Dockerfile, Compose, PostgreSQL migrations | Docker/PostgreSQL run, restart and backup/restore recorded in `docs/testing.md` |
 | R22 | `.env.example`, env-based seed password | Review only; no secret in repository |
 | R23 | `UserRole::Storekeeper`, `SpareItemPolicy`, `StockService`, `role:` routes, `MeterReadingPolicy`, `UserSeeder` | `StorekeeperAuthorizationTest`, `DemoUserSeederTest`, Stage 1 Playwright evidence |
+| R24 | `UserRole::Supervisor`, `WorkOrderPolicy::assign/returnToProgress`, `WorkOrderWorkflow::assign`, `AssignWorkOrderRequest`, `users.is_active`, `role:` routes, `UserSeeder` | `SupervisorAuthorizationTest`, `DemoUserSeederTest`, Stage 2 Playwright evidence |

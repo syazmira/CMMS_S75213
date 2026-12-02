@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\UserRole;
 use App\Enums\WorkOrderState;
+use App\Http\Requests\AssignWorkOrderRequest;
 use App\Http\Requests\ReturnWorkOrderRequest;
 use App\Http\Requests\StoreWorkOrderRequest;
 use App\Http\Requests\SubmitWorkOrderRequest;
@@ -66,9 +67,18 @@ class WorkOrderController extends Controller
             ? collect()
             : SpareItem::orderBy('code')->get();
 
+        $assignableTechnicians = $request->user()->can('assign', $workOrder)
+            ? User::query()
+                ->where('role', UserRole::Technician)
+                ->where('is_active', true)
+                ->orderBy('name')
+                ->get()
+            : collect();
+
         return view('work-orders.show', [
             'workOrder' => $workOrder,
             'availableSpares' => $availableSpares,
+            'assignableTechnicians' => $assignableTechnicians,
         ]);
     }
 
@@ -127,6 +137,21 @@ class WorkOrderController extends Controller
         }
 
         return back()->with('status', 'Work order returned to the technician.');
+    }
+
+    public function assign(AssignWorkOrderRequest $request, WorkOrder $workOrder, WorkOrderWorkflow $workflow): RedirectResponse
+    {
+        $this->authorize('assign', $workOrder);
+
+        $assignee = User::findOrFail($request->integer('assigned_to_id'));
+
+        try {
+            $workflow->assign($workOrder, $request->user(), $assignee);
+        } catch (DomainException $exception) {
+            return back()->withInput()->withErrors(['assigned_to_id' => $exception->getMessage()]);
+        }
+
+        return back()->with('status', 'Work order assigned.');
     }
 
     public function close(Request $request, WorkOrder $workOrder, WorkOrderWorkflow $workflow): RedirectResponse

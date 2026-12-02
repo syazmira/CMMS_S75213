@@ -1,0 +1,135 @@
+Stage 2 Maintenance Supervisor verification — 2026-12-03
+=========================================================
+
+Scope: lecturer-approved Stage 2 only (Maintenance Supervisor role). No other
+roles or modules. The verified `cmms` database was not touched.
+
+1. Automated tests
+------------------
+SQLite (default):
+  php artisan test --compact
+  -> 70 tests, 70 passed, 329 assertions
+     (Stage 1 baseline: 56 tests / 248 assertions; Stage 2 added 14 tests)
+
+PostgreSQL (cmms_test):
+  php artisan test --configuration=phpunit.pgsql.xml --compact
+  -> 70 tests, 70 passed, 329 assertions
+
+New tests: tests/Feature/SupervisorAuthorizationTest.php (14 tests)
+  - assign an open work order to an active Technician (+ work_order.assigned audit
+    with previous/new assignee)
+  - reassign an in_progress work order
+  - return a submitted work order with a mandatory reason (+ work_order.returned
+    audit); empty reason -> validation error, state unchanged
+  - NEGATIVE: assign to non-Technicians (viewer, chief, supervisor) rejected
+  - NEGATIVE: assign to an inactive Technician rejected (no write, no audit)
+  - NEGATIVE: assign to an unknown user rejected (exists rule)
+  - NEGATIVE: assign in submitted and closed states -> 403
+  - NEGATIVE: supervisor close -> 403 AND service guard throws
+    "Only the Chief Engineer can perform this action."; state unchanged
+  - NEGATIVE: supervisor create/start/submit -> 403, state unchanged
+  - NEGATIVE: supervisor plans/assets/stock/meter/audit -> 403, stock unchanged
+  - NEGATIVE: technician/viewer/storekeeper assign, viewer/storekeeper return -> 403
+  - NEGATIVE: service layer rejects a Technician actor calling assign() directly
+  - UI: supervisor sees assign/return forms but not issue/close/meter/receipt forms
+  - regression: chief retains assign + return (+ close covered by existing tests)
+
+Updated: tests/Feature/DemoUserSeederTest.php expects 5 users incl. supervisor.
+
+Pint: vendor/bin/pint --dirty --format agent -> passed (exit 0).
+
+2. Migration verification (scratch database, not `cmms`)
+---------------------------------------------------------
+CREATE DATABASE cmms_s2_check OWNER cmms;
+php artisan migrate -> ..._expand_role_check_for_storekeeper DONE
+                      ..._add_supervisor_role_and_user_status DONE
+
+Constraint def after migration:
+  CHECK (role IN ('chief_engineer','technician','viewer','storekeeper','supervisor'))
+
+Probe inserts on cmms_s2_check:
+  role='supervisor' -> INSERT 0 1 (accepted; is_active defaults to t)
+  role='hacker'     -> ERROR: violates check constraint "users_role_check"
+
+cmms_s2_check was dropped afterwards.
+
+3. Browser walkthrough (isolated `cmms_s2_browser`, app on 127.0.0.1:8081)
+---------------------------------------------------------------------------
+Seeded: 5 demo users + 1 factory-created second Technician (scratch DB only),
+2 open / 1 in_progress / 1 submitted / 2 closed work orders, 6 spare items.
+
+Supervisor (supervisor@cmms.test):
+  - Dashboard renders as "Maintenance Supervisor"; sidebar has no Audit trail link.
+  - WO-1 (open): assignment form visible listing both active Technicians;
+    "Start work" and "Issue a spare" hidden.
+    Assigned WO-1 to Second Technician -> "Work order assigned." status;
+    DB: assigned_to_id 2 -> 6; audit_events work_order.assigned by actor 5 with
+    {"assigned_to_id":6,"previous_assigned_to_id":2}.
+  - WO-4 (submitted): "Return to in progress" visible; "Approve and close" ABSENT;
+    assignment and issue forms absent (screenshot stage2-supervisor-submitted-no-close.png).
+  - Returned WO-4 with reason -> "Work order returned to the technician.";
+    state submitted -> in_progress; reason stored; audit work_order.returned by actor 5.
+  - Denied: /audit -> 403, /plans/create -> 403, meter "Record a reading" hidden,
+    spare page issue/receipt/correction forms hidden.
+  - 0 console errors.
+
+Existing-role regressions (same isolated database):
+  - Chief: WO-4 shows return + close + issue forms; Audit trail link present;
+    assign form absent in submitted state (state-gated, correct).
+  - Technician (own WO-2): "Start work" and "Issue a spare" visible;
+    assign/close forms absent; no audit link.
+  - Viewer (WO-2): no start, assign, close or issue forms; no audit link.
+
+Tooling note: the first walkthrough hit a 500 because the temporary container ran
+the Stage 1 image (enum without Supervisor). Rebuilding the image resolved it; the
+application code was correct. Not an application defect.
+
+Evidence screenshots (docs/evidence/):
+  stage2-supervisor-assign-success.png
+  stage2-supervisor-submitted-no-close.png
+  stage2-supervisor-return-success.png
+  stage2-supervisor-meter-no-form.png
+  stage2-chief-regression-close.png
+  stage2-technician-regression.png
+
+4. Main database check
+----------------------
+cmms: 3 users, 6 audit events, 6 work orders, 6 spare items — unchanged
+(verified before cleanup).
+
+5. Cleanup
+----------
+Temporary container cmms-s2-app removed; databases cmms_s2_check and
+cmms_s2_browser dropped; browser closed. Only main stack containers remain up.
+
+6. Files changed (Stage 2)
+--------------------------
+  app/Enums/UserRole.php                         (+Supervisor case + label)
+  app/Models/User.php                            (+is_active fillable/cast, isSupervisor())
+  app/Policies/WorkOrderPolicy.php               (+assign, returnToProgress widened,
+                                                  work() handles all five roles)
+  app/Services/WorkOrderWorkflow.php             (+assign with row locks + audit,
+                                                  returnToProgress guard split,
+                                                  close keeps ensureChiefEngineer)
+  app/Http/Requests/AssignWorkOrderRequest.php   (new)
+  app/Http/Controllers/WorkOrderController.php   (+assign, show passes technicians)
+  routes/web.php                                 (return middleware +supervisor,
+                                                  new PATCH work-orders.assign)
+  resources/views/work-orders/show.blade.php     (assignment form @can,
+                                                  issue block @can)
+  resources/views/spares/show.blade.php          (issue block excludes supervisor)
+  database/migrations/2026_12_03_000000_add_supervisor_role_and_user_status.php (new)
+  database/factories/UserFactory.php             (+supervisor, +inactive states)
+  database/seeders/UserSeeder.php                (+supervisor@cmms.test)
+  tests/Feature/SupervisorAuthorizationTest.php  (new, 14 tests)
+  tests/Feature/DemoUserSeederTest.php           (4 -> 5 users)
+  docs/requirements.md (R24 + traceability), docs/design.md (matrix + flows),
+  docs/testing.md (summary, TC22, coverage), docs/user-guide.md (Supervisor
+  section, accounts), docs/ai-decisions/09-supervisor-stage2.md (new),
+  README.md, AGENTS.md
+  docs/ai-decisions/08-storekeeper-stage1.md, docs/user-guide.md (shared-password
+  statement added per Stage 1 acceptance conditions)
+
+Not changed: MaintenanceDueCalculator, WorkOrderWorkflow::close baseline logic,
+one-active-work-order partial unique index, docs/development-plan.md,
+existing four-role permissions.

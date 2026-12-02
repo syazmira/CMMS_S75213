@@ -27,6 +27,7 @@ class UserSeeder extends Seeder
             ['name' => 'Deck Technician', 'email' => 'technician@cmms.test', 'role' => UserRole::Technician],
             ['name' => 'Ship Viewer', 'email' => 'viewer@cmms.test', 'role' => UserRole::Viewer],
             ['name' => 'Storekeeper', 'email' => 'storekeeper@cmms.test', 'role' => UserRole::Storekeeper],
+            ['name' => 'Maintenance Supervisor', 'email' => 'supervisor@cmms.test', 'role' => UserRole::Supervisor],
         ];
 
         foreach ($users as $user) {

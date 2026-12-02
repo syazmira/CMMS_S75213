@@ -57,7 +57,7 @@ erDiagram
 
 | Table | Purpose | Notable constraints |
 |---|---|---|
-| `users` | Four roles | `role CHECK IN ('chief_engineer','technician','viewer','storekeeper')` |
+| `users` | Five roles + account status | `role CHECK IN ('chief_engineer','technician','viewer','storekeeper','supervisor')`, `is_active boolean NOT NULL DEFAULT true` |
 | `vessels` | Ship identity | unique `code` |
 | `assets` | Maintainable equipment | FK to vessel; enums as check constraints; index on vessel/subsystem |
 | `maintenance_plans` | Schedule definition and baseline | trigger enum check; interval > 0; baseline shape check (see below) |
@@ -132,23 +132,27 @@ write, so the baseline cannot advance twice.
 
 ## Permission matrix
 
-| Action | Chief Engineer | Technician | Viewer | Storekeeper |
-|---|---|---|---|---|
-| View dashboard, assets, plans, orders, spares, history | yes | yes | yes | yes |
-| View audit trail / export audit CSV | yes | no | no | no |
-| Create/edit assets and plans | yes | no | no | no |
-| Create/assign work orders | yes | no | no | no |
-| Start/submit assigned work order | yes | assigned only | no | no |
-| Return or close work order | yes | no | no | no |
-| Record meter reading | yes | yes | no | no |
-| Issue spare | yes | any active order they may work on | no | any active work order |
-| Receive/correct stock | yes | no | no | yes (correction requires a reason) |
-| Export plans/orders/spares/history CSV | yes | yes | yes | yes |
+| Action | Chief Engineer | Technician | Viewer | Storekeeper | Maintenance Supervisor |
+|---|---|---|---|---|---|
+| View dashboard, assets, plans, orders, spares, history | yes | yes | yes | yes | yes |
+| View audit trail / export audit CSV | yes | no | no | no | no |
+| Create/edit assets and plans | yes | no | no | no | no |
+| Create work orders | yes | no | no | no | no |
+| Assign/reassign work order | yes | no | no | no | yes (open/in_progress, active Technicians only) |
+| Start/submit assigned work order | yes | assigned only | no | no | no |
+| Return work order (`submitted → in_progress`) | yes | no | no | no | yes (mandatory reason) |
+| Close work order (advances baseline) | yes | no | no | no | no |
+| Record meter reading | yes | yes | no | no | no |
+| Issue spare | yes | any active order they may work on | no | any active work order | no |
+| Receive/correct stock | yes | no | no | yes (correction requires a reason) | no |
+| Export plans/orders/spares/history CSV | yes | yes | yes | yes | yes |
 
 Enforcement is layered: route `role:` middleware, policy checks in controllers, and
 service-level guards. A denied request produces 403 before any write. The Storekeeper
-column is the lecturer-approved Stage 1 change (requirement R23); the other three
-columns are unchanged from the original three-role design.
+column is the lecturer-approved Stage 1 change (requirement R23) and the Maintenance
+Supervisor column is the lecturer-approved Stage 2 change (requirement R24); the
+Chief Engineer, Technician and Viewer columns are unchanged from the original
+three-role design.
 
 ## Timezone and formatting
 
@@ -168,6 +172,21 @@ columns are unchanged from the original three-role design.
    the stored completion values, and the latest open submission is stamped closed.
 6. History and audit rows are written in the same transaction.
 7. The user is redirected with a flash message; errors are returned as field errors.
+
+## Request flow example: assigning a work order (Stage 2)
+
+1. `PATCH /work-orders/{id}/assign` passes `auth` and `role:chief_engineer,supervisor`.
+2. `WorkOrderPolicy::assign` confirms Chief Engineer or Maintenance Supervisor **and**
+   that the order is `open` or `in_progress`.
+3. `AssignWorkOrderRequest` validates that `assigned_to_id` is a real user.
+4. `WorkOrderWorkflow::assign` opens a transaction and locks the work order row and
+   the target user row.
+5. Service guards re-check the actor role, the state, and that the target is an
+   **active Technician**; anything else throws a `DomainException` with no write.
+6. The assignee is updated and a `work_order.assigned` audit event (previous and new
+   assignee) is written in the same transaction.
+7. The user is redirected with a flash message; rejections come back as the
+   `assigned_to_id` field error.
 
 ## Deliberate exclusions
 

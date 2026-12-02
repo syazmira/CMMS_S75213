@@ -93,6 +93,36 @@
             <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                 <h3 class="font-semibold text-slate-900">Actions</h3>
 
+                @can('assign', $workOrder)
+                    <div class="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-4">
+                        <p class="text-sm font-medium text-slate-700">
+                            Assigned to: {{ $workOrder->assignedTo?->name ?? 'Unassigned' }}
+                        </p>
+                        <form method="POST" action="{{ route('work-orders.assign', $workOrder) }}" class="mt-3 space-y-3">
+                            @csrf
+                            @method('PATCH')
+                            <div>
+                                <label for="assigned_to_id" class="block text-sm font-medium text-slate-700">Reassign to</label>
+                                <select id="assigned_to_id" name="assigned_to_id" required
+                                        class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm">
+                                    <option value="">Choose a technician…</option>
+                                    @foreach ($assignableTechnicians as $technician)
+                                        <option value="{{ $technician->getKey() }}" @selected($workOrder->assigned_to_id === $technician->getKey())>
+                                            {{ $technician->name }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                                @error('assigned_to_id')
+                                    <p class="mt-1 text-sm text-rose-600">{{ $message }}</p>
+                                @enderror
+                            </div>
+                            <button type="submit" class="rounded-md border border-indigo-300 px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50">
+                                Assign work order
+                            </button>
+                        </form>
+                    </div>
+                @endcan
+
                 @if ($workOrder->state->value === 'open')
                     @can('start', $workOrder)
                         <form method="POST" action="{{ route('work-orders.start', $workOrder) }}" class="mt-4">
@@ -240,7 +270,8 @@
         </section>
 
         <section class="space-y-6">
-            @if ($isActive && ! auth()->user()->isViewer() && $availableSpares->isNotEmpty())
+            @if ($isActive && $availableSpares->isNotEmpty())
+                @can('issue', [$availableSpares->first(), $workOrder])
                 <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                     <h3 class="font-semibold text-slate-900">Issue a spare</h3>
                     <form method="POST" action="{{ route('work-orders.spares.issue', [$workOrder, $availableSpares->first()]) }}" class="mt-4 space-y-4"
@@ -278,6 +309,7 @@
                         </button>
                     </form>
                 </div>
+                @endcan
             @endif
 
             <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">

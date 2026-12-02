@@ -40,7 +40,14 @@ class WorkOrderPolicy
 
     public function returnToProgress(User $user, WorkOrder $workOrder): bool
     {
-        return $user->role === UserRole::ChiefEngineer && $workOrder->state === WorkOrderState::Submitted;
+        return in_array($user->role, [UserRole::ChiefEngineer, UserRole::Supervisor], true)
+            && $workOrder->state === WorkOrderState::Submitted;
+    }
+
+    public function assign(User $user, WorkOrder $workOrder): bool
+    {
+        return in_array($user->role, [UserRole::ChiefEngineer, UserRole::Supervisor], true)
+            && in_array($workOrder->state, [WorkOrderState::Open, WorkOrderState::InProgress], true);
     }
 
     public function close(User $user, WorkOrder $workOrder): bool
@@ -53,7 +60,7 @@ class WorkOrderPolicy
         return match ($user->role) {
             UserRole::ChiefEngineer => true,
             UserRole::Technician => $workOrder->assigned_to_id === $user->getKey(),
-            UserRole::Viewer => false,
+            UserRole::Supervisor, UserRole::Storekeeper, UserRole::Viewer => false,
         };
     }
 }

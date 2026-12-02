@@ -8,6 +8,7 @@ enum UserRole: string
     case Technician = 'technician';
     case Viewer = 'viewer';
     case Storekeeper = 'storekeeper';
+    case Supervisor = 'supervisor';
 
     public function label(): string
     {
@@ -16,6 +17,7 @@ enum UserRole: string
             self::Technician => 'Technician',
             self::Viewer => 'Viewer',
             self::Storekeeper => 'Storekeeper',
+            self::Supervisor => 'Maintenance Supervisor',
         };
     }
 

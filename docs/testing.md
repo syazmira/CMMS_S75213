@@ -54,9 +54,11 @@ this configuration at the development database.
 
 ## Summary of the recorded run
 
-- 56 tests, 56 passed, 248 assertions against PostgreSQL 18.7 / `cmms_test`
-  (48 tests / 202 assertions before the lecturer-approved Stage 1 Storekeeper
-  expansion, which added 8 tests; see `docs/evidence/stage1-storekeeper-2026-12-02.txt`).
+- 70 tests, 70 passed, 329 assertions against PostgreSQL 18.7 / `cmms_test`
+  (48 tests / 202 assertions before the lecturer-approved role expansions:
+  Stage 1 Storekeeper added 8 tests, Stage 2 Maintenance Supervisor added 14;
+  see `docs/evidence/stage1-storekeeper-2026-12-02.txt` and
+  `docs/evidence/stage2-supervisor-2026-12-03.txt`).
 - Container evidence: `docs/evidence/phpunit-postgresql-docker-2026-11-26.txt`.
 - JUnit XML: `docs/evidence/phpunit-postgresql-2026-11-26.xml`.
 - SQLite quick-run evidence: `docs/evidence/phpunit-2026-11-26.txt`.
@@ -74,6 +76,9 @@ this configuration at the development database.
 - Stage 1 Storekeeper implementation, migration verification, test runs and
   isolated Playwright walkthrough: `docs/evidence/stage1-storekeeper-2026-12-02.txt`
   (with screenshots `docs/evidence/stage1-storekeeper-*.png`).
+- Stage 2 Maintenance Supervisor implementation, migration verification, test runs
+  and isolated Playwright walkthrough: `docs/evidence/stage2-supervisor-2026-12-03.txt`
+  (with screenshots `docs/evidence/stage2-*.png`).
 
 ## TC01–TC20
 
@@ -102,6 +107,7 @@ and to either an automated test or an explicitly documented manual check.
 | TC18 | Restore a backup into a separate database | Counts and key values agree, and the restored data is usable | Custom dump restored into `cmms_restore_check` with matching counts, constraints and index; a temporary app instance then logged in as Chief, recorded a stock receipt (SP-001 13.00 → 15.00, movement and audit written) and Viewer writes were refused with 403; scratch database dropped afterwards | Pass | `docs/evidence/backup-restore-2026-11-26.txt`, `docs/evidence/tc18-restored-workflow-2026-12-02.txt` |
 | TC19 | Follow README in a clean environment | Build, migrate, seed, login and workflow succeed | Literal clean checkout exported with `git archive` (no vendor, node_modules or .env); images built, migrated and seeded on PostgreSQL; Chief login, work-order create → start → submit → close completed, baseline advanced 300.00 → 850.00 h, and all pages plus five CSV exports returned 200 | Pass | `docs/evidence/tc19-clean-checkout-2026-12-02.txt` |
 | TC21 | Storekeeper walkthrough in a browser | Permitted stock actions succeed; denied actions return 403; meter-reading form hidden | Login as `storekeeper@cmms.test` on an isolated database: receipt of 5 units recorded (SP-001 12.00 → 17.00, movement + audit event written by user 4), `/audit` and `/plans/create` returned 403, meter-reading "Record a reading" form absent while still visible for Chief and Technician, Technician/Viewer stock denials unchanged, 0 console errors | Pass | `docs/evidence/stage1-storekeeper-2026-12-02.txt`, `docs/evidence/stage1-storekeeper-*.png` |
+| TC22 | Maintenance Supervisor walkthrough in a browser | Assign/return succeed for Supervisor; closure and other writes denied; regressions intact | Login as `supervisor@cmms.test` on an isolated database: WO-1 reassigned to a second active Technician (`work_order.assigned` audit with previous/new assignee), submitted WO-4 returned with a mandatory reason (`work_order.returned` audit, state `in_progress`); `/audit` and `/plans/create` returned 403; issue/close/meter/receipt forms hidden for Supervisor but close visible for Chief and start/issue visible for assigned Technician; 0 console errors | Pass | `docs/evidence/stage2-supervisor-2026-12-03.txt`, `docs/evidence/stage2-*.png` |
 | TC20 | Final student hostname from a second device | HTTPS release, login and role behaviour correct | Deferred until lecturer confirms hostname/hosting | Pending | — |
 
 ## Additional automated coverage
@@ -131,6 +137,19 @@ and to either an automated test or an explicitly documented manual check.
 | Storekeeper denied plans, assets and meter readings (403) | `StorekeeperAuthorizationTest` |
 | Storekeeper denied the audit trail and audit CSV | `StorekeeperAuthorizationTest` |
 | Technician and Viewer stock denials unchanged after Stage 1 | `StorekeeperAuthorizationTest` |
+| Supervisor assigns an open work order to an active Technician (audit written) | `SupervisorAuthorizationTest` |
+| Supervisor reassigns an in-progress work order | `SupervisorAuthorizationTest` |
+| Supervisor returns a submitted order; empty reason rejected | `SupervisorAuthorizationTest` |
+| Assignment rejected for non-Technicians (viewer, chief, supervisor) | `SupervisorAuthorizationTest` |
+| Assignment rejected for an inactive Technician (no write, no audit) | `SupervisorAuthorizationTest` |
+| Assignment rejected for an unknown user (validation) | `SupervisorAuthorizationTest` |
+| Assignment rejected in `submitted` and `closed` states (403) | `SupervisorAuthorizationTest` |
+| Supervisor denied closure (403, service guard also throws, state unchanged) | `SupervisorAuthorizationTest` |
+| Supervisor denied create/start/submit, plans, assets, stock, meter readings, audit | `SupervisorAuthorizationTest` |
+| Technician, Viewer and Storekeeper denied assign and return (403) | `SupervisorAuthorizationTest` |
+| Service layer rejects a Technician actor calling `assign` directly | `SupervisorAuthorizationTest` |
+| Chief retains assign, return and close abilities after Stage 2 | `SupervisorAuthorizationTest` |
+| Supervisor UI hides issue/return/close/meter forms while showing assign/return | `SupervisorAuthorizationTest` |
 
 ## Dashboard reconciliation
 

@@ -61,8 +61,11 @@ Route::middleware('auth')->group(function (): void {
         ->middleware('role:chief_engineer,technician')
         ->name('work-orders.submit');
     Route::post('/work-orders/{workOrder}/return', [WorkOrderController::class, 'returnToProgress'])
-        ->middleware('role:chief_engineer')
+        ->middleware('role:chief_engineer,supervisor')
         ->name('work-orders.return');
+    Route::patch('/work-orders/{workOrder}/assign', [WorkOrderController::class, 'assign'])
+        ->middleware('role:chief_engineer,supervisor')
+        ->name('work-orders.assign');
     Route::post('/work-orders/{workOrder}/close', [WorkOrderController::class, 'close'])
         ->middleware('role:chief_engineer')
         ->name('work-orders.close');

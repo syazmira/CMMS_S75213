@@ -30,7 +30,7 @@ class DemoUserSeederTest extends TestCase
 
         $this->seed(UserSeeder::class);
 
-        $this->assertSame(4, User::query()->count());
+        $this->assertSame(5, User::query()->count());
 
         $chief = User::query()->where('email', 'chief@cmms.test')->sole();
 
@@ -42,5 +42,11 @@ class DemoUserSeederTest extends TestCase
 
         $this->assertSame(UserRole::Storekeeper, $storekeeper->role);
         $this->assertTrue(Hash::check('phase-a-verification-password', $storekeeper->password));
+
+        $supervisor = User::query()->where('email', 'supervisor@cmms.test')->sole();
+
+        $this->assertSame(UserRole::Supervisor, $supervisor->role);
+        $this->assertTrue($supervisor->is_active);
+        $this->assertTrue(Hash::check('phase-a-verification-password', $supervisor->password));
     }
 }

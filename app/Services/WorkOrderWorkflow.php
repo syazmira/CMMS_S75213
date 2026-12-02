@@ -62,6 +62,40 @@ final class WorkOrderWorkflow
         return $workOrder;
     }
 
+    public function assign(WorkOrder $workOrder, User $actor, User $assignee): WorkOrder
+    {
+        return DB::transaction(function () use ($workOrder, $actor, $assignee): WorkOrder {
+            $locked = $this->lock($workOrder);
+            $target = User::query()->whereKey($assignee->getKey())->lockForUpdate()->firstOrFail();
+
+            if (! in_array($actor->role, [UserRole::ChiefEngineer, UserRole::Supervisor], true)) {
+                throw new DomainException('Only the Chief Engineer or Maintenance Supervisor can assign work orders.');
+            }
+
+            if (! in_array($locked->state, [WorkOrderState::Open, WorkOrderState::InProgress], true)) {
+                throw new DomainException('Work orders can only be assigned while open or in progress.');
+            }
+
+            if ($target->role !== UserRole::Technician) {
+                throw new DomainException('Work orders can only be assigned to a Technician.');
+            }
+
+            if (! $target->is_active) {
+                throw new DomainException('Inactive users cannot be assigned work orders.');
+            }
+
+            $previousAssigneeId = $locked->assigned_to_id;
+            $locked->update(['assigned_to_id' => $target->getKey()]);
+
+            $this->auditLogger->log($actor, 'work_order.assigned', $locked, null, [
+                'assigned_to_id' => $target->getKey(),
+                'previous_assigned_to_id' => $previousAssigneeId,
+            ]);
+
+            return $locked->refresh();
+        });
+    }
+
     public function start(WorkOrder $workOrder, User $actor, ?string $reason = null): WorkOrder
     {
         return DB::transaction(function () use ($workOrder, $actor, $reason): WorkOrder {
@@ -133,7 +167,7 @@ final class WorkOrderWorkflow
         return DB::transaction(function () use ($workOrder, $actor, $reason): WorkOrder {
             $locked = $this->lock($workOrder);
 
-            $this->ensureChiefEngineer($actor);
+            $this->ensureCanReturn($actor);
             $this->ensureState($locked, WorkOrderState::Submitted, 'Only submitted work orders can be returned.');
 
             $reason = trim($reason);
@@ -243,6 +277,13 @@ final class WorkOrderWorkflow
     {
         if ($actor->role !== UserRole::ChiefEngineer) {
             throw new DomainException('Only the Chief Engineer can perform this action.');
+        }
+    }
+
+    private function ensureCanReturn(User $actor): void
+    {
+        if (! in_array($actor->role, [UserRole::ChiefEngineer, UserRole::Supervisor], true)) {
+            throw new DomainException('Only the Chief Engineer or Maintenance Supervisor can return work orders.');
         }
     }
 

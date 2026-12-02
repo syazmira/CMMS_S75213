@@ -70,7 +70,7 @@
         </section>
 
         <section class="space-y-6">
-            @unless (auth()->user()->isViewer())
+            @unless (auth()->user()->isViewer() || auth()->user()->isSupervisor())
                 <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                     <h3 class="font-semibold text-slate-900">Issue to a work order</h3>
                     @if ($activeWorkOrders->isEmpty())

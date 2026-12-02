@@ -1,6 +1,6 @@
 # User guide
 
-This guide is for the four demonstration roles on the fictional vessel **MV Northern
+This guide is for the five demonstration roles on the fictional vessel **MV Northern
 Resolute**. All data is synthetic.
 
 ## Sign in
@@ -14,10 +14,12 @@ Resolute**. All data is synthetic.
    | Technician | `technician@cmms.test` |
    | Viewer | `viewer@cmms.test` |
    | Storekeeper | `storekeeper@cmms.test` |
+   | Maintenance Supervisor | `supervisor@cmms.test` |
 
 3. The password is the value configured in `CMMS_DEMO_PASSWORD` for the environment.
    It is not stored in the repository; use the credentials provided through the approved
-   private channel.
+   private channel. All five seeded accounts share `CMMS_DEMO_PASSWORD`; separate
+   per-account credentials are recommended for any real deployment.
 4. After five failed attempts from the same email and address, login is rate limited
    for a minute.
 5. Use **Sign out** in the header when switching roles.
@@ -132,6 +134,21 @@ You cannot close an order, return it, manage plans/assets or change stock balanc
 - Cannot create, assign, start, submit, return or close work orders, edit plans or
   assets, record meter readings, or open the audit trail. Direct requests return 403
   and leave data unchanged.
+
+## Maintenance Supervisor
+
+*(Lecturer-approved Stage 2 scope change.)*
+
+- Can **assign and reassign** a work order while it is `open` or `in_progress`, and
+  only to an active Technician. Inactive users and users with any other role are
+  rejected with a field error.
+- Can **return** a `submitted` work order to `in_progress` with a mandatory reason;
+  the return is written to the audit trail.
+- Can read every page except the audit trail, and can export the CSV reports.
+- Cannot **close** work orders — closure and the maintenance baseline stay with the
+  Chief Engineer. Cannot create, start or submit work orders.
+- Cannot manage assets, maintenance plans, stock or meter readings. Direct requests
+  return 403 and leave data unchanged.
 
 ## Common validation messages
 
