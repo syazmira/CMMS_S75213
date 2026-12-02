@@ -1,0 +1,157 @@
+In-app Help & User Guide verification — 2026-12-03
+====================================================
+
+Scope: read-only Help section (`/help`) for all five roles. No business-logic,
+permission, workflow, stock, audit or database changes. The verified `cmms`
+database was not touched.
+
+1. Accuracy verification (before writing the page)
+---------------------------------------------------
+Every quoted message, button and route in the Help text was grepped against the
+source. Corrections made during implementation:
+  - Meter button is "Save reading" (not "Record reading") —
+    resources/views/meter-readings/index.blade.php.
+  - Return and close state errors are two distinct messages:
+    "Only submitted work orders can be returned." /
+    "Only submitted work orders can be closed." — WorkOrderWorkflow.php.
+  - Missing baselines surface as "Calendar baseline is missing." /
+    "Running-hour baseline is missing." (MaintenanceDueCalculator) and the plan
+    form uses required_if validation — not a single combined message.
+  - A leftover self-contradictory sentence in the spare-issue example was
+    rewritten to the single real message:
+    "Insufficient stock for SP-002: 2.00 available, 3.00 requested."
+  - Broken Blade attribute (missing closing quote) on section I was fixed.
+  - History columns corrected to work order / asset-task / completion / hours /
+    approved-by / closed (no assignee column).
+Verified as correct: login rate-limit messages (5 attempts / 60 s), session
+lifetime 120 min, assignment guards ("Work orders can only be assigned while
+open or in progress." / "... to a Technician." / "Inactive users cannot be
+assigned work orders." / "Choose a technician to assign this work order to."),
+lifecycle guards ("Only open work orders can be started.", "Only work orders
+in progress can be submitted.", "This plan already has an active work order.",
+"This work order is already closed."), submit validation (completion evidence
+required, "Running hours at completion are required for this plan."), return
+reason min:5, all StockService messages, meter decrease message, success
+flashes ("Work order assigned.", "Work order returned to the technician.",
+"Stock receipt recorded.", "Stock correction recorded.", "Spare issued and
+stock updated.", "Meter reading recorded."), button labels (Start work, Submit
+for approval, Approve and close, Reassign to, Assign work order, Add stock,
+Record correction, Issue spare, Record issue, New asset, New plan, Create work
+order, Export audit CSV), dashboard cards and CSV exports, docker web port
+8080, and the permission matrix against docs/design.md.
+
+2. Automated tests
+------------------
+SQLite:
+  php artisan test --compact
+  -> 80 tests, 80 passed, 442 assertions
+     (Stage 2 baseline: 70 tests / 329 assertions; Help added 10 tests)
+
+PostgreSQL (cmms_test):
+  php artisan test --configuration=phpunit.pgsql.xml --compact
+  -> 80 tests, 80 passed, 442 assertions
+
+New tests: tests/Feature/HelpPageTest.php (10 tests)
+  - /help returns 200 for all five roles and shows the Help sidebar link
+  - all nine topics (A–I) visible for every role (nothing role-hidden)
+  - unauthenticated GET /help redirects to /login
+  - the help route is GET+HEAD only (read-only surface)
+  - Viewer sees every role name, troubleshooting and exports, and NO role
+    highlight markers (data-help-highlight)
+  - role badge matches the signed-in role for all five roles
+  - highlight counts: Chief >= 6 (actual 13), Supervisor >= 2 (assign+return),
+    Viewer 0
+  - GET /help writes no audit_events and no work_orders rows
+  - no secret leakage: response excludes app key, pgsql password and
+    CMMS_DEMO_PASSWORD when configured
+  - Help link present in navigation for every role (dashboard render)
+
+Pint: vendor/bin/pint --dirty --format agent -> passed
+  (one fix applied: ordered_imports in routes/web.php; suites re-run after).
+
+3. Browser walkthrough (isolated cmms_help_browser, app on 127.0.0.1:8082)
+--------------------------------------------------------------------------
+Environment: image rebuilt with the new code, scratch database created,
+migrations + seed (5 demo users) run in a temporary container. The main `cmms`
+database was not used.
+
+Unauthenticated:
+  - GET /help -> 302 to http://127.0.0.1:8082/login (confirmed by curl and
+    browser); after signing in the browser landed back on /help.
+
+Chief Engineer (chief@cmms.test):
+  - Sidebar shows Help; clicking it navigates to /help (title
+    "Help & User Guide · Ship CMMS").
+  - Badge: "You are signed in as Chief Engineer".
+  - 9 sections + 9 TOC entries; permission table and troubleshooting present;
+    Audit trail link present in sidebar; search box present.
+  - 13 role-highlight markers (every action the Chief may perform).
+  - Screenshot: docs/evidence/help-chief-desktop.png
+
+Search filter:
+  - query "403" -> 7 of 9 sections visible, 2 TOC entries hidden, no empty
+    message;
+  - query "zzzznomatch" -> 0 sections visible + "No topic matches your search"
+    message shown;
+  - Escape -> query cleared, all 9 sections restored.
+
+Mobile (375x812):
+  - desktop sidebar hidden, mobile nav shown and includes the Help link
+    (one visible Help anchor); search box and TOC visible; no horizontal
+    overflow (scrollWidth == viewport).
+  - Screenshot: docs/evidence/help-chief-mobile.png
+
+Maintenance Supervisor (supervisor@cmms.test):
+  - Badge: "You are signed in as Maintenance Supervisor".
+  - Exactly 2 highlight markers, both the "assign/reassign" and "return"
+    paragraphs (Chief + Supervisor); the close step paragraph
+    ("no other role can close") has NO marker; no Audit link in the sidebar;
+    all 9 sections visible.
+  - Screenshot: docs/evidence/help-supervisor-role.png
+
+Other roles:
+  - Viewer: badge "Viewer", 0 highlights, 9 sections.
+  - Technician: badge "Technician", 4 highlights (start, submit, meter, issue),
+    9 sections.
+  - Storekeeper: badge "Storekeeper", 3 highlights (receive, correct, issue),
+    9 sections.
+
+Regressions (Storekeeper session, same isolated database):
+  - /dashboard, /work-orders, /spares, /history, /meter-readings all render
+    with correct titles, no Forbidden/error pages.
+
+Console: 0 errors, 0 warnings (browser_console_messages after the walkthrough).
+
+4. Main database check
+----------------------
+cmms: 3 users, 6 audit events, 6 work orders, 6 spare items — unchanged
+(verified before and after container recreation).
+
+5. Cleanup
+----------
+Temporary container cmms-help-app removed; database cmms_help_browser dropped;
+browser closed. The main app container was recreated from the rebuilt image so
+the local stack serves the new code (plain `migrate`, no pending migrations —
+no data change). Only the main stack (app/web/db) remains up.
+
+6. Files changed
+----------------
+  app/Http/Controllers/HelpController.php            (new, invokable, no queries)
+  routes/web.php                                    (+GET /help, import order)
+  resources/views/help/index.blade.php              (new: sections A–I, TOC,
+                                                     role banner, search JS)
+  resources/views/components/help-section.blade.php (new section wrapper)
+  resources/views/partials/navigation.blade.php     (+Help item, all roles)
+  tests/Feature/HelpPageTest.php                    (new, 10 tests)
+  docs/requirements.md                              (R25 + traceability)
+  docs/testing.md                                   (80/442 summary, TC23,
+                                                     coverage rows, evidence)
+  docs/user-guide.md                                (short "In-app Help" pointer)
+  docs/ai-decisions/10-help-user-guide.md           (new)
+  docs/evidence/help-section-2026-12-03.txt         (this file)
+  docs/evidence/help-chief-desktop.png,
+  docs/evidence/help-chief-mobile.png,
+  docs/evidence/help-supervisor-role.png            (screenshots)
+
+Not changed: policies, middleware, UserRole, workflows, stock/audit logic,
+migrations, npm dependencies, docs/development-plan.md, existing tests.

@@ -3,6 +3,7 @@
 use App\Http\Controllers\AssetController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\HelpController;
 use App\Http\Controllers\HistoryController;
 use App\Http\Controllers\MaintenancePlanController;
 use App\Http\Controllers\MeterReadingController;
@@ -24,6 +25,8 @@ Route::post('/logout', [LoginController::class, 'destroy'])
 
 Route::middleware('auth')->group(function (): void {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
+
+    Route::get('/help', HelpController::class)->name('help.index');
 
     Route::get('/assets', [AssetController::class, 'index'])->name('assets.index');
 

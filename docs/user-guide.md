@@ -27,6 +27,18 @@ Resolute**. All data is synthetic.
 The header shows only the sections your role can use. Hidden buttons are not the
 security boundary: direct requests are also rejected.
 
+## In-app Help
+
+Every role has a **Help** item at the bottom of the sidebar (top row on mobile)
+leading to `/help` — the in-app **Help & User Guide**. It contains nine topics
+(getting started, assets, maintenance plans, work orders, spares, meter readings,
+reports and history, roles and permissions, troubleshooting) with numbered
+step-by-step instructions, real success and error message examples, and a search
+box. Actions your role may perform are marked **✓ For your role**; nothing is
+hidden from any role. This repository guide remains the full written reference;
+the in-app page is the quick, always-available version and never duplicates the
+enforced permissions — it mirrors them.
+
 ## Chief Engineer
 
 ### Review the dashboard

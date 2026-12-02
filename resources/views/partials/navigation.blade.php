@@ -18,6 +18,8 @@
     if (auth()->user()->isChiefEngineer()) {
         $items[] = ['label' => 'Audit trail', 'route' => 'audit.index', 'pattern' => 'audit.*'];
     }
+
+    $items[] = ['label' => 'Help', 'route' => 'help.index', 'pattern' => 'help.*'];
 @endphp
 
 <div class="{{ $mobile ? 'contents' : 'mt-4 space-y-1 px-3 pb-6' }}">
