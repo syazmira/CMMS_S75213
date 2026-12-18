@@ -72,6 +72,7 @@
                            class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
                     Asset has a running-hour meter
                 </label>
+                <p class="text-xs text-slate-500 sm:col-span-2">Cannot be removed while meter readings or running-hour/dual-trigger maintenance plans exist for this asset.</p>
             </div>
         </div>
 

@@ -188,7 +188,7 @@
 
                         @can('close', $workOrder)
                             <form method="POST" action="{{ route('work-orders.close', $workOrder) }}" class="space-y-3"
-                                  onsubmit="return confirm('Close this work order and advance the maintenance baseline?');">
+                                  data-confirm="Close this work order and advance the maintenance baseline?">
                                 @csrf
                                 <p class="text-sm text-slate-600">
                                     Closing advances the plan baseline using the actual completion date{{ $requiresHours ? ' and running hours' : '' }}.
@@ -339,20 +339,4 @@
             </div>
         </section>
     </div>
-
-    <script>
-        (function () {
-            const select = document.getElementById('spare_item_id');
-            const form = document.getElementById('issue-spare-form');
-
-            if (select && form) {
-                select.addEventListener('change', function () {
-                    const option = this.options[this.selectedIndex];
-                    if (option && option.dataset.action) {
-                        form.action = option.dataset.action;
-                    }
-                });
-            }
-        })();
-    </script>
 @endsection

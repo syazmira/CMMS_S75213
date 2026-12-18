@@ -115,23 +115,25 @@
                 @endif
             </div>
 
-            <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-                <div class="border-b border-slate-200 px-5 py-4">
-                    <h2 class="font-semibold text-slate-900">Recent activity</h2>
+            @if (auth()->user()->isChiefEngineer())
+                <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                    <div class="border-b border-slate-200 px-5 py-4">
+                        <h2 class="font-semibold text-slate-900">Recent activity</h2>
+                    </div>
+                    <ul class="divide-y divide-slate-100">
+                        @forelse ($recentEvents as $event)
+                            <li class="px-5 py-3 text-sm">
+                                <p class="font-medium text-slate-800">{{ $event->action }}</p>
+                                <p class="text-xs text-slate-500">
+                                    {{ $event->actor?->name ?? 'System' }} · {{ $event->created_at?->format('d M Y H:i') }}
+                                </p>
+                            </li>
+                        @empty
+                            <li class="px-5 py-6 text-sm text-slate-500">No audit events recorded yet.</li>
+                        @endforelse
+                    </ul>
                 </div>
-                <ul class="divide-y divide-slate-100">
-                    @forelse ($recentEvents as $event)
-                        <li class="px-5 py-3 text-sm">
-                            <p class="font-medium text-slate-800">{{ $event->action }}</p>
-                            <p class="text-xs text-slate-500">
-                                {{ $event->actor?->name ?? 'System' }} · {{ $event->created_at?->format('d M Y H:i') }}
-                            </p>
-                        </li>
-                    @empty
-                        <li class="px-5 py-6 text-sm text-slate-500">No audit events recorded yet.</li>
-                    @endforelse
-                </ul>
-            </div>
+            @endif
 
             <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                 <h2 class="font-semibold text-slate-900">Exports</h2>

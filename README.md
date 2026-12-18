@@ -19,7 +19,7 @@ here represents a real vessel.
 | Front end | Blade + Tailwind CSS 4, Vite 8 |
 | Auth | Laravel's built-in session authentication, no starter kit |
 | Local runtime | Docker Compose (PostgreSQL, PHP-FPM app, Nginx) |
-| Tests | PHPUnit 12 |
+| Tests | PHPUnit 12.5.45 |
 | Style | Laravel Pint |
 
 ## Features
@@ -32,14 +32,23 @@ here represents a real vessel.
   counted once. Missing baselines or readings report `incomplete` instead of zero.
 - Work orders: `open → in_progress → submitted → closed`, with
   `submitted → in_progress` on return. Only one active order per plan, enforced by a
-  PostgreSQL partial unique index.
+  PostgreSQL partial unique index. Work-order create/assign accept only active
+  Technicians.
 - Submission records evidence; closure applies the **actual** completion date and,
   when relevant, actual running hours to the plan baseline — exactly once.
 - Spare items with issue, receipt and audited correction; negative stock is
   impossible at the database level.
-- Meter readings reject unexplained cumulative decreases.
-- Audit event for every material action, plus status history and submission history.
-- Dashboard metrics reconciled against the stored plan and work-order state.
+- Meter readings reject unexplained cumulative decreases and are accepted only for
+  assets with a running-hour meter.
+- Running-hour and dual-trigger plans require an asset with a running-hour meter.
+  The meter flag cannot be removed while meter readings or hour/dual plans exist;
+  calendar-only plans remain allowed.
+- Inactive accounts cannot sign in; deactivating an account terminates existing
+  sessions and remember-me cookies.
+- Audit event for every material action, including asset creation/update with
+  before/after changes, plus status history and submission history.
+- Dashboard metrics reconciled against the stored plan and work-order state;
+  **Recent activity** audit entries are visible only to the Chief Engineer.
 - CSV exports for plans, work orders, spares, closed history and the audit trail
   (audit export is Chief Engineer only).
 
@@ -87,6 +96,8 @@ integrity constraints are PostgreSQL-specific.
 | Chief Engineer | `chief@cmms.test` | the value of `CMMS_DEMO_PASSWORD` |
 | Technician | `technician@cmms.test` | same |
 | Viewer | `viewer@cmms.test` | same |
+| Storekeeper | `storekeeper@cmms.test` | same |
+| Maintenance Supervisor | `supervisor@cmms.test` | same |
 
 `CMMS_DEMO_PASSWORD` is required before seeding. There is no repository fallback;
 `php artisan db:seed` stops with a clear error when the variable is missing. Set it in
@@ -125,10 +136,34 @@ Tests are organised by behaviour:
   states, dashboard counting.
 - `tests/Feature/WorkOrderWorkflowTest.php` — full lifecycle, baseline advancement,
   return, repeated closure, duplicate active order, direct open→closed rejection.
-- `tests/Feature/AuthorizationTest.php` — role permissions and denied writes.
+- `tests/Feature/AuthorizationTest.php` — role permissions, denied writes and
+  Chief-only dashboard recent activity.
+- `tests/Feature/AssetAuditTest.php` — asset create/update audit events and
+  meter-capability removal guards.
+- `tests/Feature/AssetMeterCapabilityTest.php` — meter capability guard rules for
+  plan triggers, meter readings and meter removal.
+- `tests/Feature/TrustedProxyHeadersTest.php` — Laravel trusts only `X-Forwarded-Proto`
+  and `X-Forwarded-For`; forged Host and Port headers are ignored.
+- `tests/Feature/InactiveAccountTest.php` — inactive-account login blocking, rate
+  limiting, session/remember-token termination and no-business-record checks
+  (session invalidated and existing remember token rotated).
+- `tests/Feature/InlineJavaScriptTest.php` — Vite-managed assets with no inline
+  scripts, styles or event handlers.
+- `tests/Feature/MaintenancePlanMeterEligibilityTest.php` — running-hour/dual plans
+  require a metered asset; calendar plans remain allowed.
+- `tests/Feature/MeterReadingAssetEligibilityTest.php` — meter readings require a
+  metered asset; existing role restrictions unchanged.
+- `tests/Feature/WorkOrderCreationAssignmentTest.php` — work-order create/assign
+  accept only active Technicians.
 - `tests/Feature/StockAndMeterTest.php` — stock issue/receipt/correction, insufficient
   stock, idempotency, meter decrease handling.
 - `tests/Feature/AuthenticationTest.php` — login, logout, rate limiting.
+- `tests/Feature/StorekeeperAuthorizationTest.php` — Stage 1 Storekeeper permissions
+  and denials.
+- `tests/Feature/SupervisorAuthorizationTest.php` — Stage 2 Maintenance Supervisor
+  assign/return permissions and denials.
+- `tests/Feature/HelpPageTest.php` — five-role in-app Help access, role highlights,
+  search and no-write checks.
 - `tests/Feature/ReportingTest.php` — CSV exports and dashboard reconciliation.
 
 `phpunit.xml` defaults to an in-memory SQLite database for fast local runs.
@@ -159,15 +194,25 @@ Verified locally on Docker 29.1.3 / Compose 2.40.3 with PostgreSQL 18.7:
 
 - images build and the stack starts with health checks;
 - migrations and seed run against PostgreSQL;
-- the full suite passes against `cmms_test`;
+- the final post-hardening suite passed against `cmms_test` using
+  `phpunit.pgsql.xml`: 131 tests passed, 996 assertions, 0 failures, 0 errors in
+  35.940 seconds (PHPUnit 12.5.45);
 - a record survives a full service restart;
 - a custom-format dump restores into a separate database with matching counts and
   constraints;
 - every page and CSV export returns 200 through Nginx.
 
+Final verification on 2026-12-19: Laravel Pint passed; `git diff --check`
+passed with no output; `docker compose config --quiet` passed; Docker `app` and `web`
+were running and PostgreSQL was healthy; the local application returned HTTP 302 to
+`/dashboard`; the Cloudflare Quick Tunnel login page returned HTTP/2 200 with both
+XSRF and session cookies marked `Secure` and the `CF-Ray` header present.
+
 The current delivery decision is a **local demonstration** on localhost with Docker
-Compose. The public hostname and Cloudflare Tunnel remain deferred until the lecturer
-confirms the hosting requirements. No domain, DNS record or tunnel was created.
+Compose. Local HTTP and temporary Quick Tunnel HTTPS checks verified forwarded-header
+and secure-cookie behaviour, but the final public hostname, named tunnel and TC20
+second-device check remain deferred until the lecturer confirms the hosting
+requirements. No permanent domain or DNS record was created.
 
 ## Documentation
 
@@ -182,11 +227,19 @@ confirms the hosting requirements. No domain, DNS record or tunnel was created.
 
 ## Limitations
 
-- Browser-level Playwright verification is complete: the role workflow, lifecycle,
-  validation feedback, Viewer 403s and desktop/tablet/mobile layouts were checked and
-  recorded in `docs/evidence/phase-b-browser-2026-11-26.txt`.
+- Browser evidence consists of manual/interactive browser walkthroughs on isolated
+  databases; no automated Playwright test suite is committed. Recorded walkthroughs
+  cover Phase B (`docs/evidence/phase-b-browser-2026-11-26.txt`), Stage 1 Storekeeper
+  (`docs/evidence/stage1-storekeeper-2026-12-02.txt`), Stage 2 Maintenance Supervisor
+  (`docs/evidence/stage2-supervisor-2026-12-03.txt`) and In-app Help
+  (`docs/evidence/help-section-2026-12-03.txt`). Release-hardening fixes
+  (BUG-01–BUG-06, M1, H2) were verified with PHPUnit and HTTP/header/config
+  checks, not a new browser walkthrough.
 - A literal clean-checkout TC19 run and a restored-database workflow (TC18) are
   recorded in `docs/evidence/tc19-clean-checkout-2026-12-02.txt` and
   `docs/evidence/tc18-restored-workflow-2026-12-02.txt`.
+- The final full PostgreSQL suite after all release hardening is verified in
+  `docs/testing.md` (131 tests passed, 996 assertions); browser evidence remains
+  manual/interactive and no automated Playwright suite was run.
 - Optional features (in-app AI, QR codes, predictive maintenance) are out of scope.
-- The student hostname and public HTTPS deployment are not yet available.
+- The final student hostname and public HTTPS deployment are not yet available.

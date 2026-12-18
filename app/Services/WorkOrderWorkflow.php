@@ -35,10 +35,24 @@ final class WorkOrderWorkflow
                     throw new DomainException('This plan already has an active work order.');
                 }
 
+                $target = null;
+
+                if ($assignee !== null) {
+                    $target = User::query()->whereKey($assignee->getKey())->lockForUpdate()->firstOrFail();
+
+                    if ($target->role !== UserRole::Technician) {
+                        throw new DomainException('Work orders can only be assigned to a Technician.');
+                    }
+
+                    if (! $target->is_active) {
+                        throw new DomainException('Inactive users cannot be assigned work orders.');
+                    }
+                }
+
                 $workOrder = WorkOrder::create([
                     'maintenance_plan_id' => $plan->getKey(),
                     'state' => WorkOrderState::Open,
-                    'assigned_to_id' => $assignee?->getKey(),
+                    'assigned_to_id' => $target?->getKey(),
                     'created_by_id' => $creator->getKey(),
                 ]);
 
@@ -46,7 +60,7 @@ final class WorkOrderWorkflow
 
                 $this->auditLogger->log($creator, 'work_order.created', $workOrder, null, [
                     'state' => WorkOrderState::Open->value,
-                    'assigned_to_id' => $assignee?->getKey(),
+                    'assigned_to_id' => $target?->getKey(),
                 ]);
 
                 return $workOrder;

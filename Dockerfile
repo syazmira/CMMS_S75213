@@ -56,6 +56,7 @@ RUN rm -f bootstrap/cache/*.php \
     && chown -R www-data:www-data storage bootstrap/cache \
     && chmod -R ug+rw storage bootstrap/cache
 
+COPY docker/php/security.ini /usr/local/etc/php/conf.d/security.ini
 COPY docker/php/entrypoint.sh /usr/local/bin/entrypoint
 RUN chmod +x /usr/local/bin/entrypoint
 
@@ -72,6 +73,7 @@ COPY --from=vendor-dev /app/vendor ./vendor
 
 FROM nginx:1.27-alpine AS web
 
+COPY docker/nginx/forwarded-headers.conf /etc/nginx/forwarded-headers.conf
 COPY docker/nginx/default.conf /etc/nginx/conf.d/default.conf
 COPY public /var/www/html/public
 COPY --from=assets /app/public/build /var/www/html/public/build

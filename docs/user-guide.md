@@ -23,6 +23,8 @@ Resolute**. All data is synthetic.
 4. After five failed attempts from the same email and address, login is rate limited
    for a minute.
 5. Use **Sign out** in the header when switching roles.
+6. Inactive accounts cannot sign in. If an account is made inactive, its existing
+   session is ended on the next request and remember-me cookies are rejected.
 
 The header shows only the sections your role can use. Hidden buttons are not the
 security boundary: direct requests are also rejected.
@@ -47,12 +49,17 @@ The dashboard shows plan due states and work-order counts. **Due** and **Overdue
 separate buckets; a dual-trigger plan is counted once. **Incomplete** means a required
 baseline or meter reading is missing, not that the plan is up to date.
 
+Only the Chief Engineer sees the **Recent activity** card with the latest audit events;
+other roles do not see that card and cannot open the audit trail.
+
 ### Create or edit an asset
 
 1. Go to **Assets** → **New asset**.
 2. Enter code, name, subsystem, location, criticality and service status.
 3. Tick **running-hour meter** for machinery whose maintenance is hour-based.
-4. Save. The asset page lists its plans and latest reading.
+4. The meter box cannot be unticked while meter readings or running-hour/dual-trigger
+   plans exist for the asset. It can be unticked when only calendar plans exist.
+5. Save. The asset page lists its plans and latest reading.
 
 ### Create or edit a maintenance plan
 
@@ -61,6 +68,9 @@ baseline or meter reading is missing, not that the plan is up to date.
    - **Calendar**: interval days and last completed date.
    - **Running hours**: interval hours and last completed hours.
    - **Dual**: both.
+   Running-hour and dual plans require an asset with a running-hour meter; calendar
+   plans may use an asset without a meter. Switching an existing plan to running-hour or
+   dual on a meterless asset is rejected with an asset field error.
 3. Complete the task description. A dual plan cannot be saved or activated while a
    baseline is missing; the field is highlighted.
 4. Save. The plan page shows the computed status and next threshold.
@@ -68,7 +78,9 @@ baseline or meter reading is missing, not that the plan is up to date.
 ### Create and assign a work order
 
 1. Open a plan with status due, overdue or incomplete.
-2. Under **Work orders**, choose a technician and create the order.
+2. Under **Work orders**, choose an **active** Technician and create the order. The
+   list excludes inactive users and other roles; direct requests with any other
+   assignee are rejected with an `assigned_to_id` error.
 3. A plan can have only one active order. A second attempt is refused with a clear
    message; the database enforces the same rule.
 
@@ -116,7 +128,9 @@ You cannot close an order, return it, manage plans/assets or change stock balanc
 ### Record a meter reading
 
 1. Go to **Meter readings**.
-2. Choose the asset, enter the cumulative hours and the reading time.
+2. Choose an asset with a running-hour meter, enter the cumulative hours and the
+   reading time. Assets without a running-hour meter are not listed and direct requests
+   for them are rejected with an `asset_id` error.
 3. A reading lower than the previous accepted value is rejected. Ask the Chief
    Engineer to record an explained correction if the meter was replaced.
 
@@ -171,6 +185,9 @@ You cannot close an order, return it, manage plans/assets or change stock balanc
 | `completed_hours` | Hour-based plans need the actual running hours at completion. |
 | `reason` | A return needs a non-empty explanation. |
 | `reading_hours` | The new cumulative reading is lower than the accepted one. |
+| `asset_id` | Running-hour and dual plans need an asset with a running-hour meter; meter readings need an asset with a running-hour meter. |
+| `has_running_hour_meter` | The running-hour meter cannot be removed while meter readings or running-hour/dual plans exist for the asset. |
+| `assigned_to_id` | The assignee must be an active Technician. |
 | `spare` / `quantity` | The issue exceeds available stock or is not a positive quantity. |
 | `work_order` | The requested transition is not allowed in the current state. |
 

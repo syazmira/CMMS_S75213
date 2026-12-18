@@ -113,6 +113,34 @@ is overdue; otherwise if either side is due the result is due. A reached calenda
 keeps its status even if the hours side cannot be evaluated, and the hours side is
 flagged incomplete. Dashboard totals count each plan once.
 
+## Dashboard visibility
+
+The dashboard shows plan/work-order metrics and low-stock items to every authenticated
+role. The **Recent activity** card is Chief Engineer-only: `DashboardController` queries
+the latest 8 audit events only when the user is the Chief Engineer and passes an empty
+collection otherwise; `dashboard.blade.php` renders the card only for that role. The
+`/audit` page and audit CSV remain Chief Engineer-only. Covered by `AuthorizationTest`.
+
+## Running-hour meter capability and audit
+
+The `assets.has_running_hour_meter` flag controls where running-hour data may be used:
+
+- Meter readings are accepted only for assets with the flag. `StoreMeterReadingRequest`
+  validates `asset_id` with a `has_running_hour_meter = true` exists rule; the
+  meter-reading form lists only metered assets. A meterless asset receives the field
+  error `The selected asset does not have a running-hour meter.`
+- Running-hour and dual-trigger plans require an asset with the meter.
+  `MaintenancePlanRequest` rejects those triggers on meterless assets with the
+  `asset_id` field error `Running-hour and dual-trigger plans require an asset with a
+  running-hour meter.`; calendar plans remain valid on meterless assets.
+- `AssetController::update` runs in a transaction with `lockForUpdate()`. Removing a
+  previously set meter flag is rejected with the `has_running_hour_meter` field error
+  when the asset has any meter readings or running-hour/dual plans; calendar-only plans
+  remain removable.
+- Asset creation and update write `asset.created` / `asset.updated` audit events in the
+  same transaction. Updates record before/after values for changed fields only; denied
+  or invalid requests write no audit event.
+
 ## Work-order lifecycle
 
 ```mermaid
@@ -135,6 +163,7 @@ write, so the baseline cannot advance twice.
 | Action | Chief Engineer | Technician | Viewer | Storekeeper | Maintenance Supervisor |
 |---|---|---|---|---|---|
 | View dashboard, assets, plans, orders, spares, history | yes | yes | yes | yes | yes |
+| Dashboard recent audit activity | yes | no | no | no | no |
 | View audit trail / export audit CSV | yes | no | no | no | no |
 | Create/edit assets and plans | yes | no | no | no | no |
 | Create work orders | yes | no | no | no | no |
@@ -142,7 +171,7 @@ write, so the baseline cannot advance twice.
 | Start/submit assigned work order | yes | assigned only | no | no | no |
 | Return work order (`submitted → in_progress`) | yes | no | no | no | yes (mandatory reason) |
 | Close work order (advances baseline) | yes | no | no | no | no |
-| Record meter reading | yes | yes | no | no | no |
+| Record meter reading | yes (metered assets only) | yes (metered assets only) | no | no | no |
 | Issue spare | yes | any active order they may work on | no | any active work order | no |
 | Receive/correct stock | yes | no | no | yes (correction requires a reason) | no |
 | Export plans/orders/spares/history CSV | yes | yes | yes | yes | yes |
@@ -153,6 +182,12 @@ column is the lecturer-approved Stage 1 change (requirement R23) and the Mainten
 Supervisor column is the lecturer-approved Stage 2 change (requirement R24); the
 Chief Engineer, Technician and Viewer columns are unchanged from the original
 three-role design.
+
+Work-order creation or assignment accepts only an active Technician as assignee;
+inactive and other-role users are rejected with the `assigned_to_id` validation error
+(or a `DomainException` at the service layer) and no rows are written. Meter readings
+may be recorded only for assets with a running-hour meter, and meter-capability removal
+follows the rules in **Running-hour meter capability and audit**.
 
 ## Timezone and formatting
 
@@ -199,7 +234,12 @@ three-role design.
 
 - Docker/PostgreSQL execution and backup/restore are verified locally (see
   `docs/testing.md`).
-- Browser-driven Playwright verification is complete; screenshots and the run log are
-  in `docs/evidence/phase-b-browser-2026-11-26.txt`.
+- Browser evidence comes from manual/interactive browser walkthroughs on isolated
+  databases (no automated Playwright test suite is committed). Records: Phase B
+  `docs/evidence/phase-b-browser-2026-11-26.txt`, Stage 1 Storekeeper
+  `docs/evidence/stage1-storekeeper-2026-12-02.txt`, Stage 2 Maintenance Supervisor
+  `docs/evidence/stage2-supervisor-2026-12-03.txt` and Help
+  `docs/evidence/help-section-2026-12-03.txt`. Release-hardening fixes were verified
+  with PHPUnit and HTTP/header checks, not a new browser walkthrough.
 - The public hostname and HTTPS deployment remain deferred pending lecturer
   confirmation.

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\UserRole;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -26,8 +27,20 @@ class StoreWorkOrderRequest extends FormRequest
             'assigned_to_id' => [
                 'nullable',
                 'integer',
-                Rule::exists('users', 'id')->whereIn('role', ['technician', 'chief_engineer']),
+                Rule::exists('users', 'id')
+                    ->where('role', UserRole::Technician->value)
+                    ->where('is_active', true),
             ],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'assigned_to_id.exists' => 'The selected assignee must be an active Technician.',
         ];
     }
 }

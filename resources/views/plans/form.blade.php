@@ -20,6 +20,7 @@
                             </option>
                         @endforeach
                     </select>
+                    <p class="mt-1 text-xs text-slate-500">Running-hour and dual-trigger plans require an asset with a running-hour meter.</p>
                 </div>
 
                 <div>
@@ -98,21 +99,4 @@
             <a href="{{ $plan->exists ? route('plans.show', $plan) : route('plans.index') }}" class="text-sm text-slate-600 hover:underline">Cancel</a>
         </div>
     </form>
-
-    <script>
-        (function () {
-            const trigger = document.getElementById('trigger_type');
-            const calendar = document.querySelector('[data-trigger-panel="calendar"]');
-            const hours = document.querySelector('[data-trigger-panel="hours"]');
-
-            function sync() {
-                const value = trigger.value;
-                calendar.hidden = value === 'running_hours';
-                hours.hidden = value === 'calendar';
-            }
-
-            trigger.addEventListener('change', sync);
-            sync();
-        })();
-    </script>
 @endsection

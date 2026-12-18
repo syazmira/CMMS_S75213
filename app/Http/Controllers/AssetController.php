@@ -5,9 +5,12 @@ namespace App\Http\Controllers;
 use App\Enums\ServiceStatus;
 use App\Models\Asset;
 use App\Models\Vessel;
+use App\Services\AssetMeterCapability;
+use App\Services\AuditLogger;
 use App\Services\MaintenanceDueCalculator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class AssetController extends Controller
@@ -46,11 +49,23 @@ class AssetController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, AuditLogger $auditLogger): RedirectResponse
     {
         $this->authorize('create', Asset::class);
 
-        $asset = Asset::create($this->validated($request));
+        $asset = DB::transaction(function () use ($request, $auditLogger): Asset {
+            $asset = Asset::create($this->validated($request));
+
+            $auditLogger->log(
+                $request->user(),
+                'asset.created',
+                $asset,
+                null,
+                $this->auditAttributes($asset),
+            );
+
+            return $asset;
+        });
 
         return redirect()
             ->route('assets.show', $asset)
@@ -83,15 +98,57 @@ class AssetController extends Controller
         ]);
     }
 
-    public function update(Request $request, Asset $asset): RedirectResponse
+    public function update(Request $request, Asset $asset, AuditLogger $auditLogger, AssetMeterCapability $capability): RedirectResponse
     {
         $this->authorize('update', $asset);
 
-        $asset->update($this->validated($request, $asset));
+        $asset = DB::transaction(function () use ($request, $asset, $auditLogger, $capability): Asset {
+            $asset = Asset::query()->whereKey($asset->getKey())->lockForUpdate()->firstOrFail();
+
+            $data = $this->validated($request, $asset);
+
+            if ($asset->has_running_hour_meter && ! $data['has_running_hour_meter']) {
+                $capability->assertCanRemoveMeter($asset);
+            }
+
+            $before = $this->auditAttributes($asset);
+
+            $asset->update($data);
+            $asset->refresh();
+
+            $changes = [];
+
+            foreach ($this->auditAttributes($asset) as $field => $value) {
+                if ($before[$field] !== $value) {
+                    $changes[$field] = ['from' => $before[$field], 'to' => $value];
+                }
+            }
+
+            $auditLogger->log($request->user(), 'asset.updated', $asset, null, $changes);
+
+            return $asset;
+        });
 
         return redirect()
             ->route('assets.show', $asset)
             ->with('status', 'Asset updated.');
+    }
+
+    /**
+     * @return array<string, int|string|bool|null>
+     */
+    private function auditAttributes(Asset $asset): array
+    {
+        return [
+            'vessel_id' => (int) $asset->vessel_id,
+            'code' => $asset->code,
+            'name' => $asset->name,
+            'subsystem' => $asset->subsystem,
+            'location' => $asset->location,
+            'criticality' => $asset->criticality->value,
+            'service_status' => $asset->service_status->value,
+            'has_running_hour_meter' => (bool) $asset->has_running_hour_meter,
+        ];
     }
 
     /**

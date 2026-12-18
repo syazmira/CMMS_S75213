@@ -586,45 +586,4 @@
             </p>
         </x-help-section>
     </div>
-
-    <script>
-        (function () {
-            var input = document.getElementById('help-search');
-            var sections = Array.prototype.slice.call(document.querySelectorAll('[data-help-section]'));
-            var tocItems = Array.prototype.slice.call(document.querySelectorAll('[data-toc-for]'));
-            var empty = document.getElementById('help-no-results');
-
-            if (!input) {
-                return;
-            }
-
-            input.addEventListener('input', function () {
-                var query = input.value.trim().toLowerCase();
-                var visible = 0;
-
-                sections.forEach(function (section) {
-                    var haystack = (section.textContent + ' ' + (section.dataset.helpKeywords || '')).toLowerCase();
-                    var matches = query === '' || haystack.indexOf(query) !== -1;
-                    section.classList.toggle('hidden', !matches);
-                    if (matches) {
-                        visible += 1;
-                    }
-                });
-
-                tocItems.forEach(function (item) {
-                    var target = document.getElementById(item.dataset.tocFor);
-                    item.classList.toggle('hidden', !!target && target.classList.contains('hidden'));
-                });
-
-                empty.classList.toggle('hidden', visible !== 0);
-            });
-
-            input.addEventListener('keydown', function (event) {
-                if (event.key === 'Escape') {
-                    input.value = '';
-                    input.dispatchEvent(new Event('input'));
-                }
-            });
-        })();
-    </script>
 @endsection

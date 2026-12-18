@@ -4,11 +4,11 @@
 
 | Item | Value |
 |---|---|
-| Date of recorded run | 2026-11-26 |
+| Date of last fully recorded environment run | 2026-12-19 (final post-hardening PostgreSQL run) |
 | Application timezone | `Asia/Kuala_Lumpur` |
 | PHP | 8.4.23 |
 | Laravel | 13.x |
-| PHPUnit | 12 |
+| PHPUnit | 12.5.45 |
 | Automated database (release evidence) | PostgreSQL 18.7, database `cmms_test` |
 | Quick-run database | in-memory SQLite via `phpunit.xml` |
 | Docker | 29.1.3 |
@@ -54,13 +54,20 @@ this configuration at the development database.
 
 ## Summary of the recorded run
 
-- 80 tests, 80 passed, 442 assertions against PostgreSQL 18.7 / `cmms_test`
+- **Final post-hardening PostgreSQL suite — 2026-12-19:** PHPUnit 12.5.45 with
+  `phpunit.pgsql.xml` against PostgreSQL `cmms_test`: 131 tests passed, 996
+  assertions, 0 failures, 0 errors, 35.940 seconds.
+- Historical PostgreSQL runs remain historical: the 2026-12-03 run was 80 tests,
+  80 passed, 442 assertions against PostgreSQL 18.7 / `cmms_test`
   (48 tests / 202 assertions before the lecturer-approved role expansions and the
   Help section: Stage 1 Storekeeper added 8 tests, Stage 2 Maintenance Supervisor
   added 14, the in-app Help page added 10; see
   `docs/evidence/stage1-storekeeper-2026-12-02.txt`,
   `docs/evidence/stage2-supervisor-2026-12-03.txt` and
-  `docs/evidence/help-section-2026-12-03.txt`).
+  `docs/evidence/help-section-2026-12-03.txt`). Earlier counts are not the
+  current suite total.
+- Release-hardening automated coverage for BUG-01–BUG-06 and H2 is listed under
+  **Additional automated coverage** below.
 - Container evidence: `docs/evidence/phpunit-postgresql-docker-2026-11-26.txt`.
 - JUnit XML: `docs/evidence/phpunit-postgresql-2026-11-26.xml`.
 - SQLite quick-run evidence: `docs/evidence/phpunit-2026-11-26.txt`.
@@ -163,6 +170,17 @@ and to either an automated test or an explicitly documented manual check.
 | Help role badge matches the signed-in role; highlights only that role's actions | `HelpPageTest` |
 | Help page performs no writes and leaks no secrets (app key, DB/demo passwords) | `HelpPageTest` |
 | Help link present in navigation for every role | `HelpPageTest` |
+| Dashboard recent activity is Chief Engineer only; non-Chief roles see none (BUG-01) | `AuthorizationTest` dashboard activity tests |
+| Safe debug default, hardened container config and Vite-only assets with no inline script/style/event handlers (BUG-02) | `InlineJavaScriptTest`; deployment hardening recorded in `docs/deployment.md` |
+| Asset creation/update audit events with actor and before/after change summary; no event on denial or validation failure (BUG-03) | `AssetAuditTest` |
+| Work-order creation/assignment accepts only active Technicians; inactive and other-role assignees rejected without writes (BUG-04) | `WorkOrderCreationAssignmentTest` |
+| Inactive accounts cannot sign in; existing sessions and remember-me cookies are terminated; no business records are written (session invalidated, existing remember token rotated) (BUG-05) | `InactiveAccountTest` |
+| Meter readings rejected for assets without a running-hour meter (BUG-06) | `MeterReadingAssetEligibilityTest` |
+| Running-hour/dual plans require a metered asset; meter capability cannot be removed while readings or running-hour/dual plans exist; calendar-only assets remain allowed (H2) | `MaintenancePlanMeterEligibilityTest`, `AssetAuditTest` meter-capability cases |
+| Meter capability guard rules and exact messages for plan triggers, readings and removal (M1) | `AssetMeterCapabilityTest` |
+| Plan and meter-reading writes lock the asset row first in the same transaction and recheck eligibility after locking (M1) | `AssetMeterCapabilityTest`, existing plan/reading feature tests; concurrency relies on asset-first `SELECT ... FOR UPDATE` ordering (no multi-connection concurrency test) |
+| Laravel trusts only `X-Forwarded-Proto` and `X-Forwarded-For`; forged Host/Port ignored (M2) | `TrustedProxyHeadersTest` |
+| Nginx validates `CF-Connecting-IP` with the `realip` parser, overwrites proto/for, blanks host/port and falls back to `$remote_addr`/`$realip_remote_addr` for missing/malformed/non-Cloudflare headers (M2) | `docker/scripts/test-nginx-forwarded-headers.sh` |
 
 ## Dashboard reconciliation
 
@@ -182,40 +200,63 @@ HTTP status checks for every role-facing page and every CSV export are recorded 
 `docs/evidence/http-smoke-docker-postgresql-2026-11-26.txt` for the Docker/Nginx stack
 (and `docs/evidence/http-smoke-2026-11-26.txt` for the earlier host run).
 
-Playwright browser verification was executed on 2026-11-26 against an isolated
-`cmms_browser` database and a temporary app instance at `http://127.0.0.1:8081`.
-Playwright 1.65.1 with Chromium was used; `npx playwright install-deps --dry-run
-chromium` reported all system dependencies installed.
+The repository does not contain an automated Playwright test suite. The browser
+evidence listed below consists of manual/interactive browser walkthroughs recorded
+with screenshots and console checks (Playwright/Chromium tooling was used for the
+2026-11-26 Phase B run); these are separate from the PHPUnit automated tests and
+from command-line HTTP/header checks:
 
-The walkthrough performed and checked:
+- **Phase B — 2026-11-26** (`docs/evidence/phase-b-browser-2026-11-26.txt`):
+  Playwright 1.65.1 with Chromium against isolated `cmms_browser` at
+  `http://127.0.0.1:8081`. Checked Chief/Technician/Viewer workflow
+  (create → start → submit → return → resubmit → close; baseline 300.00 → 812.50 h),
+  Viewer 403s, plan validation errors, desktop/tablet/mobile layouts, and console
+  output (`phase-b-console-errors.txt`: only three intentional 403 responses).
+  A real 390 px dashboard overflow defect was found and fixed with `min-w-0`.
+- **Stage 1 Storekeeper — 2026-12-02**
+  (`docs/evidence/stage1-storekeeper-2026-12-02.txt` + screenshots): isolated
+  browser walkthrough of permitted stock receipt, denied pages/forms, and
+  Chief/Technician/Viewer regression checks, with 0 console errors.
+- **Stage 2 Maintenance Supervisor — 2026-12-03**
+  (`docs/evidence/stage2-supervisor-2026-12-03.txt` + screenshots): isolated
+  browser walkthrough of assignment, return, denied closure/audit/plan/meter/spare
+  forms, and Chief/Technician/Viewer regression checks, with 0 console errors.
+- **Help & User Guide — 2026-12-03**
+  (`docs/evidence/help-section-2026-12-03.txt` + screenshots): isolated browser
+  walkthrough of all five roles, role highlights, search, desktop/mobile layout,
+  navigation and 0 console errors.
 
-- login as Chief Engineer, Technician and Viewer;
-- Chief creates and assigns a work order;
-- Technician starts it and submits date, running hours and evidence;
-- the plan baseline stays unchanged at submission;
-- Chief returns the order with a reason and the Technician resubmits;
-- Chief closes the order; the baseline advances once (300.00 -> 812.50 h) and
-  the next threshold becomes 1312.50 h;
-- Viewer direct POSTs to `/plans` and `/work-orders` return 403 and `/audit`
-  returns a 403 page;
-- server-side validation errors appear on the New plan form;
-- desktop 1440x900, tablet 768x1024 and mobile 390x844 layouts were checked.
+Release-hardening fixes (BUG-01–BUG-06, M1 and H2) were verified with automated
+PHPUnit feature tests and command-line HTTP/header/config checks; no new Playwright
+browser walkthrough or automated Playwright test suite was recorded for those
+fixes. The moved inline JavaScript handlers (M3) remain a documented verification
+limitation: their markup/Vite integration is covered statically by
+`InlineJavaScriptTest`, but the handlers were not exercised in an automated browser
+test suite.
 
-One real UI defect was found and fixed: the dashboard overflowed horizontally at
-390 px because the wide plans table forced the `xl:col-span-2` grid item wider
-than the viewport. Adding `min-w-0` to both dashboard grid sections removed the
-overflow; all listed pages now measure no horizontal overflow.
+## Final verification
 
-Screenshots and the detailed log are recorded in
-`docs/evidence/phase-b-browser-2026-11-26.txt`; console output is in
-`docs/evidence/phase-b-console-errors.txt`. The only console errors are the three
-intentional forbidden requests.
+Verified on 2026-12-19:
+
+- PHPUnit 12.5.45 with `phpunit.pgsql.xml`: 131 tests passed, 996 assertions,
+  0 failures, 0 errors in 35.940 seconds.
+- Laravel Pint: passed.
+- `git diff --check`: passed with no output.
+- `docker compose config --quiet`: passed.
+- Docker services: `app` and `web` running; PostgreSQL healthy.
+- Local application: HTTP 302 redirect to `/dashboard`.
+- Cloudflare Quick Tunnel login page: HTTP/2 200.
+- Both XSRF and session cookies included `Secure`.
+- Cloudflare `CF-Ray` header present.
+
+These checks are automated PHPUnit, command-line and HTTP/header checks, not an
+automated Playwright browser test run.
 
 ## Pending verification before submission
 
 1. After the lecturer confirms hosting, run TC20 from a second device.
 
-Docker/PostgreSQL execution, the full PostgreSQL suite, restart persistence,
-backup/restore (including a working restored database), the Phase B Playwright
-walkthrough and the TC19 clean-checkout reproduction are complete and recorded
-above.
+Docker/PostgreSQL execution, the final PostgreSQL suite, restart persistence,
+backup/restore (including a working restored database), the recorded manual browser
+walkthroughs and the TC19 clean-checkout reproduction are complete and recorded
+above. Final public hostname/HTTPS verification and TC20 remain pending.

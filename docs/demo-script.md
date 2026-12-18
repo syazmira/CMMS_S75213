@@ -69,9 +69,11 @@ Use the seeded **in progress** order (WO-3, PLN-004) or create a fresh one.
 
 ## Part 3 — Engineering evidence (3 minutes)
 
-1. **Tests (1 min).** Show `php artisan test --compact`: 80 tests, 442 assertions.
-   Name the boundary tests and the lifecycle test; mention that PostgreSQL execution is
-   the remaining gate.
+1. **Tests (1 min).** Show the completed PostgreSQL release evidence:
+   `docker compose --profile test run --rm test` against `cmms_test` reported 131
+   tests, 996 assertions, 0 failures and 0 errors (recorded in `docs/testing.md`).
+   `php artisan test --compact` is the SQLite in-memory quick run, not the PostgreSQL
+   release run. Name the boundary tests and the lifecycle test.
 2. **Database and constraints (1 min).** Show the partial index, the baseline check and
    the stock check in the migrations. Explain why app-only validation is insufficient.
 3. **Deployment and recovery (1 min).** Show the Compose topology, the verified
@@ -95,4 +97,4 @@ Use the seeded **in progress** order (WO-3, PLN-004) or create a fresh one.
 - `docs/evidence/phpunit-2026-11-26.txt` — full suite result.
 - `docs/evidence/http-smoke-2026-11-26.txt` — page and CSV responses.
 - `docs/testing.md` — TC01–TC20 with expected/observed results.
-- `docs/ai-decisions/` — seven decision records.
+- `docs/ai-decisions/` — ten decision records.

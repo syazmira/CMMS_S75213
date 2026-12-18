@@ -3,9 +3,11 @@
 namespace App\Http\Requests;
 
 use App\Enums\TriggerType;
+use App\Models\Asset;
 use App\Models\MaintenancePlan;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class MaintenancePlanRequest extends FormRequest
 {
@@ -33,6 +35,37 @@ class MaintenancePlanRequest extends FormRequest
             'last_completed_on' => ['nullable', 'required_if:trigger_type,calendar,dual', 'date', 'before_or_equal:today'],
             'last_completed_hours' => ['nullable', 'required_if:trigger_type,running_hours,dual', 'numeric', 'min:0', 'max:999999'],
             'is_active' => ['nullable', 'boolean'],
+        ];
+    }
+
+    /**
+     * @return array<int, callable>
+     */
+    public function after(): array
+    {
+        return [
+            function (Validator $validator): void {
+                $trigger = TriggerType::tryFrom((string) $this->input('trigger_type'));
+
+                if (! $trigger?->usesRunningHours() || $validator->errors()->has('asset_id')) {
+                    return;
+                }
+
+                $assetId = $this->input('asset_id');
+
+                if (! is_numeric($assetId)) {
+                    return;
+                }
+
+                $asset = Asset::query()->find((int) $assetId);
+
+                if ($asset !== null && ! $asset->has_running_hour_meter) {
+                    $validator->errors()->add(
+                        'asset_id',
+                        'Running-hour and dual-trigger plans require an asset with a running-hour meter.',
+                    );
+                }
+            },
         ];
     }
 

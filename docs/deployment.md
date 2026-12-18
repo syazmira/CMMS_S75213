@@ -71,6 +71,8 @@ APP_DEBUG=false
 APP_URL=https://<student-hostname>
 APP_KEY=base64:...
 APP_TIMEZONE=Asia/Kuala_Lumpur
+SESSION_SECURE_COOKIE=true
+TRUSTED_PROXIES=172.18.0.0/16
 
 DB_CONNECTION=pgsql
 DB_HOST=db
@@ -99,6 +101,36 @@ Never commit `.env`, the database password, the demo password or the tunnel toke
 
 The Compose file refuses to start without `DB_PASSWORD` because the variable is
 required (`${DB_PASSWORD:?Set DB_PASSWORD in .env}`).
+
+Local HTTP development uses `APP_URL=http://localhost:8080`,
+`SESSION_SECURE_COOKIE=false` and `TRUSTED_PROXIES=172.18.0.0/16`. Public HTTPS
+behind Cloudflare Tunnel uses the HTTPS `APP_URL`,
+`SESSION_SECURE_COOKIE=true` and the same proxy CIDR.
+
+### Trusted proxies and forwarded headers
+
+`TRUSTED_PROXIES` is loaded into `config('app.trusted_proxies')` and passed to
+Laravel's `trustProxies()` middleware in `bootstrap/app.php`:
+
+- Missing or empty: default `172.18.0.0/16`, matching the private Compose network
+  between `web` (nginx) and `app` (PHP-FPM).
+- Comma-separated IPs/CIDRs: supported; entries are trimmed and empty entries
+  dropped.
+- `*` alone: passed to Laravel as its wildcard. Use it only when the web port is
+  not publicly reachable (the `web` service is bound to `127.0.0.1`) and the
+  proxy controls forwarded headers.
+- A list containing `*` alongside other entries: not passed to Laravel; safely
+  falls back to `172.18.0.0/16`.
+
+Laravel trusts only the forwarded headers that Nginx explicitly controls:
+`X-Forwarded-Proto` and `X-Forwarded-For` (`bootstrap/app.php`). It does not
+trust `X-Forwarded-Host` or `X-Forwarded-Port`, and Nginx also sends those two
+headers to PHP blanked (`docker/nginx/default.conf`).
+
+Laravel sees nginx as its direct peer over the private Compose network, so trust
+the Compose network CIDR (or the nginx address/CIDR), not Cloudflare's public
+ranges. Rebuild the cached configuration after changing this value:
+`docker compose exec app php artisan config:cache`.
 
 ## First start (local)
 
@@ -206,15 +238,9 @@ Required steps once hosting is confirmed:
 1. Create the tunnel in Cloudflare and store the token outside source control.
 2. Configure the public hostname to `http://web:80`.
 3. Set `APP_URL` to the HTTPS hostname.
-4. Configure trusted proxies in `bootstrap/app.php` so Laravel sees the original
-   scheme and client IP:
-
-   ```php
-   ->withMiddleware(function (Middleware $middleware): void {
-       $middleware->trustProxies(at: '*'); // restrict to Cloudflare ranges in production
-   })
-   ```
-
+4. Set `TRUSTED_PROXIES=172.18.0.0/16` (or the actual Compose network CIDR) in
+   `.env`; `bootstrap/app.php` reads it through `config('app.trusted_proxies')`.
+   This trusts only the private nginx → PHP network.
 5. Set secure cookies and HTTPS-only behaviour:
 
    ```dotenv
@@ -227,8 +253,38 @@ Required steps once hosting is confirmed:
 8. From a second device or network, log in and perform one permitted and one denied
    action.
 
-`trustProxies(at: '*')` is only acceptable behind a trusted proxy such as a tunnel;
-restrict it to Cloudflare's published ranges and review it before any real use.
+`TRUSTED_PROXIES=*` is only acceptable when the web port is not publicly
+reachable and a trusted proxy controls forwarded headers; prefer explicit Compose
+network CIDRs. A mixed list containing `*` is not passed to Laravel and falls
+back to `172.18.0.0/16`.
+
+### Forwarded-protocol trust model
+
+`TRUSTED_PROXIES` restricts which source IPs Laravel trusts for forwarded
+headers; the default covers the private Compose network between nginx and PHP.
+Nginx overwrites `X-Forwarded-Proto` and `X-Forwarded-For` before passing them to
+PHP, and blanks `X-Forwarded-Host` and `X-Forwarded-Port`
+(`docker/nginx/forwarded-headers.conf`, `docker/nginx/default.conf`). The `web`
+service remains bound to `127.0.0.1` in `docker-compose.yml`.
+
+- `X-Forwarded-Proto` is accepted only when the request carries a Cloudflare
+  `CF-Ray` header and the value is `https` or `http`; otherwise it falls back to
+  `$scheme`. Map matching is case-insensitive, so `X-Forwarded-Proto: HTTPS` is
+  treated as `https`; missing or unexpected values fall back to `$scheme`.
+- `X-Forwarded-For` is set from `CF-Connecting-IP` only when `CF-Ray` is present
+  and Nginx's `realip` address parser accepts `CF-Connecting-IP` as a valid IPv4
+  or IPv6 address; Nginx ignores missing or malformed values. Requests without
+  `CF-Ray` use the pre-`realip` peer address (`$realip_remote_addr`), so
+  client-supplied `CF-Connecting-IP` and `X-Forwarded-For` values are ignored.
+- Client-supplied `X-Forwarded-Host` and `X-Forwarded-Port` are blanked and are
+  not trusted by Laravel.
+- PHP's `REMOTE_ADDR` is set to the pre-`realip` peer address
+  (`$realip_remote_addr`) so Laravel still sees Nginx as the trusted proxy, while
+  `X-Forwarded-For` carries the validated client IP to the application.
+
+This relies on the `web` service remaining bound to `127.0.0.1` and on
+Cloudflare setting `CF-Ray` and `CF-Connecting-IP`; a local process that can
+reach the web port could still spoof both headers.
 
 ## Persistence, restart and rebuild
 
@@ -258,9 +314,16 @@ Do not depend on a secret that exists only in an AI session or on the author's m
 - Docker and PostgreSQL have been executed and verified locally, including a literal
   clean-checkout TC19 build, seed, login and full workflow
   (`docs/evidence/tc19-clean-checkout-2026-12-02.txt`).
-- Browser-level Playwright verification is complete for the role workflow, lifecycle,
-  validation feedback, Viewer 403s and responsive layouts
-  (`docs/evidence/phase-b-browser-2026-11-26.txt`).
-- Cloudflare and the student hostname are intentionally not configured yet.
+- Browser evidence for the role workflow, lifecycle, validation feedback, Viewer
+  403s and responsive layouts consists of manual/interactive Playwright-assisted
+  walkthroughs recorded on 2026-11-26
+  (`docs/evidence/phase-b-browser-2026-11-26.txt`), not a committed automated
+  Playwright test suite. No new browser walkthrough was recorded for the
+  release-hardening fixes; those were verified with PHPUnit feature tests and
+  command-line HTTP/header/config checks (`docs/testing.md`).
+- The Cloudflare named tunnel, final student hostname and TC20 second-device check
+  remain deferred/pending. A temporary Cloudflare Quick Tunnel returned the login
+  page over HTTP/2 with `Secure` cookies and `CF-Ray` headers, as recorded in
+  `docs/testing.md`.
 - Roles and cluster-wide PostgreSQL objects are cluster state, not part of a single
   database dump; recreate them as part of provisioning.

@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreMeterReadingRequest;
 use App\Models\Asset;
 use App\Models\MeterReading;
+use App\Services\AssetMeterCapability;
 use App\Services\AuditLogger;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -28,39 +30,47 @@ class MeterReadingController extends Controller
         ]);
     }
 
-    public function store(StoreMeterReadingRequest $request, AuditLogger $auditLogger): RedirectResponse
+    public function store(StoreMeterReadingRequest $request, AuditLogger $auditLogger, AssetMeterCapability $capability): RedirectResponse
     {
         $this->authorize('create', MeterReading::class);
 
-        $asset = Asset::findOrFail($request->integer('asset_id'));
-        $reading = (string) $request->input('reading_hours');
-        $latest = $asset->latestMeterReading;
+        DB::transaction(function () use ($request, $auditLogger, $capability): void {
+            $asset = Asset::query()
+                ->whereKey($request->integer('asset_id'))
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        if ($latest !== null && bccomp($reading, (string) $latest->reading_hours, 2) < 0) {
-            $canOverride = $request->user()->isChiefEngineer() && filled($request->input('note'));
+            $capability->assertHasMeterForReading($asset);
 
-            if (! $canOverride) {
-                throw ValidationException::withMessages([
-                    'reading_hours' => sprintf(
-                        'Running hours cannot decrease. The latest recorded reading is %s h. A Chief Engineer must record an explained correction.',
-                        $latest->reading_hours,
-                    ),
-                ]);
+            $reading = (string) $request->input('reading_hours');
+            $latest = $asset->latestMeterReading;
+
+            if ($latest !== null && bccomp($reading, (string) $latest->reading_hours, 2) < 0) {
+                $canOverride = $request->user()->isChiefEngineer() && filled($request->input('note'));
+
+                if (! $canOverride) {
+                    throw ValidationException::withMessages([
+                        'reading_hours' => sprintf(
+                            'Running hours cannot decrease. The latest recorded reading is %s h. A Chief Engineer must record an explained correction.',
+                            $latest->reading_hours,
+                        ),
+                    ]);
+                }
             }
-        }
 
-        $meterReading = MeterReading::create([
-            'asset_id' => $asset->id,
-            'reading_hours' => $reading,
-            'recorded_at' => $request->date('recorded_at'),
-            'recorded_by_id' => $request->user()->id,
-            'note' => $request->input('note'),
-        ]);
+            $meterReading = MeterReading::create([
+                'asset_id' => $asset->id,
+                'reading_hours' => $reading,
+                'recorded_at' => $request->date('recorded_at'),
+                'recorded_by_id' => $request->user()->id,
+                'note' => $request->input('note'),
+            ]);
 
-        $auditLogger->log($request->user(), 'meter_reading.recorded', $meterReading, $request->input('note'), [
-            'asset_id' => $asset->id,
-            'reading_hours' => $reading,
-        ]);
+            $auditLogger->log($request->user(), 'meter_reading.recorded', $meterReading, $request->input('note'), [
+                'asset_id' => $asset->id,
+                'reading_hours' => $reading,
+            ]);
+        });
 
         return back()->with('status', 'Meter reading recorded.');
     }

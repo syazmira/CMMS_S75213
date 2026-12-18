@@ -30,7 +30,10 @@ class LoginController extends Controller
             ]);
         }
 
-        $credentials = $request->only('email', 'password');
+        $credentials = [
+            ...$request->only('email', 'password'),
+            'is_active' => true,
+        ];
 
         if (! Auth::attempt($credentials, $request->boolean('remember'))) {
             RateLimiter::hit($key, 60);

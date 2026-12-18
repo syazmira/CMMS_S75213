@@ -78,3 +78,21 @@ blocking login for inactive accounts is a possible follow-up, not implemented he
   the other demo accounts. All five seeded accounts share `CMMS_DEMO_PASSWORD`;
   separate per-account credentials are recommended for any real deployment.
 - `docs/development-plan.md` remains unedited (original approved scope).
+
+## Later correction — 2026-12-19 (BUG-05)
+
+The Stage 2 statement above that blocking login for inactive accounts was "a
+possible follow-up, not implemented here" described the scope at that time. It was
+subsequently implemented under BUG-05:
+
+- `LoginController` now requires `users.is_active = true` when attempting login and
+  returns the generic credential error; existing login rate limiting still applies.
+- `EnsureAccountIsActive` (registered as the `active` middleware alias in
+  `bootstrap/app.php` and applied to the authenticated route group in
+  `routes/web.php`) terminates existing sessions for accounts made inactive and
+  invalidates sessions and remember tokens on the next request.
+- `InactiveAccountTest` covers all roles, active-account regression, rate limiting,
+  session termination, remember-me rejection and no-business-record behaviour
+  (session invalidated and existing remember token rotated on logout).
+
+The historical Stage 2 content above is otherwise unchanged.

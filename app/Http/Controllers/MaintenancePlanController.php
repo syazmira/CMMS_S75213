@@ -4,14 +4,17 @@ namespace App\Http\Controllers;
 
 use App\Enums\DueStatus;
 use App\Enums\TriggerType;
+use App\Enums\UserRole;
 use App\Http\Requests\MaintenancePlanRequest;
 use App\Models\Asset;
 use App\Models\MaintenancePlan;
 use App\Models\User;
+use App\Services\AssetMeterCapability;
 use App\Services\AuditLogger;
 use App\Services\MaintenanceDueCalculator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class MaintenancePlanController extends Controller
@@ -51,13 +54,25 @@ class MaintenancePlanController extends Controller
         ]);
     }
 
-    public function store(MaintenancePlanRequest $request, AuditLogger $auditLogger): RedirectResponse
+    public function store(MaintenancePlanRequest $request, AuditLogger $auditLogger, AssetMeterCapability $capability): RedirectResponse
     {
         $this->authorize('create', MaintenancePlan::class);
 
-        $plan = MaintenancePlan::create($request->validated());
+        $plan = DB::transaction(function () use ($request, $auditLogger, $capability): MaintenancePlan {
+            $data = $request->validated();
+            $asset = Asset::query()
+                ->whereKey($data['asset_id'])
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $auditLogger->log($request->user(), 'maintenance_plan.created', $plan);
+            $capability->assertSupportsTrigger($asset, TriggerType::from($data['trigger_type']));
+
+            $plan = MaintenancePlan::create($data);
+
+            $auditLogger->log($request->user(), 'maintenance_plan.created', $plan);
+
+            return $plan;
+        });
 
         return redirect()
             ->route('plans.show', $plan)
@@ -75,7 +90,8 @@ class MaintenancePlanController extends Controller
             'result' => $calculator->calculate($plan),
             'workOrders' => $plan->workOrders()->with('assignedTo')->latest('id')->get(),
             'technicians' => User::query()
-                ->whereIn('role', ['technician', 'chief_engineer'])
+                ->where('role', UserRole::Technician)
+                ->where('is_active', true)
                 ->orderBy('name')
                 ->get(),
         ]);
@@ -92,13 +108,29 @@ class MaintenancePlanController extends Controller
         ]);
     }
 
-    public function update(MaintenancePlanRequest $request, MaintenancePlan $plan, AuditLogger $auditLogger): RedirectResponse
+    public function update(MaintenancePlanRequest $request, MaintenancePlan $plan, AuditLogger $auditLogger, AssetMeterCapability $capability): RedirectResponse
     {
         $this->authorize('update', $plan);
 
-        $plan->update($request->validated());
+        $plan = DB::transaction(function () use ($request, $plan, $auditLogger, $capability): MaintenancePlan {
+            $data = $request->validated();
+            $asset = Asset::query()
+                ->whereKey($data['asset_id'])
+                ->lockForUpdate()
+                ->firstOrFail();
+            $plan = MaintenancePlan::query()
+                ->whereKey($plan->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $auditLogger->log($request->user(), 'maintenance_plan.updated', $plan);
+            $capability->assertSupportsTrigger($asset, TriggerType::from($data['trigger_type']));
+
+            $plan->update($data);
+
+            $auditLogger->log($request->user(), 'maintenance_plan.updated', $plan);
+
+            return $plan;
+        });
 
         return redirect()
             ->route('plans.show', $plan)

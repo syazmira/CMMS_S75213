@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Enums\UserRole;
+use App\Models\AuditEvent;
 use App\Models\MaintenancePlan;
 use App\Models\SpareItem;
 use App\Models\User;
@@ -56,6 +58,46 @@ class AuthorizationTest extends TestCase
         $this->actingAs($technician)->post(route('assets.store'), [])->assertForbidden();
         $this->actingAs($technician)->post(route('work-orders.close', $workOrder))->assertForbidden();
         $this->actingAs($technician)->post(route('work-orders.return', $workOrder), ['reason' => 'Not acceptable.'])->assertForbidden();
+    }
+
+    public function test_chief_engineer_can_see_recent_audit_activity_on_the_dashboard(): void
+    {
+        $chief = User::factory()->chiefEngineer()->create();
+        $actor = User::factory()->technician()->create(['name' => 'Audit Actor Probe']);
+
+        AuditEvent::factory()->create([
+            'actor_id' => $actor->getKey(),
+            'action' => 'work_order.closed',
+        ]);
+
+        $this->actingAs($chief)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Recent activity')
+            ->assertSee('work_order.closed')
+            ->assertSee('Audit Actor Probe');
+    }
+
+    public function test_non_chief_roles_cannot_see_recent_audit_activity_on_the_dashboard(): void
+    {
+        $actor = User::factory()->technician()->create(['name' => 'Audit Actor Probe']);
+
+        AuditEvent::factory()->create([
+            'actor_id' => $actor->getKey(),
+            'action' => 'work_order.closed',
+        ]);
+
+        foreach ([UserRole::Technician, UserRole::Viewer, UserRole::Storekeeper, UserRole::Supervisor] as $role) {
+            $user = User::factory()->create(['role' => $role]);
+
+            $this->actingAs($user)
+                ->get(route('dashboard'))
+                ->assertOk()
+                ->assertSee('Plans requiring attention')
+                ->assertDontSee('Recent activity')
+                ->assertDontSee('work_order.closed')
+                ->assertDontSee('Audit Actor Probe');
+        }
     }
 
     public function test_unauthenticated_users_are_redirected_to_login(): void

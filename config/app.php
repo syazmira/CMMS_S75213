@@ -56,6 +56,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Trusted Proxies
+    |--------------------------------------------------------------------------
+    |
+    | Comma-separated proxy IPs/CIDRs, or "*" alone to trust all proxies. The
+    | default matches the private Docker Compose network between nginx and PHP.
+    |
+    */
+
+    'trusted_proxies' => env('TRUSTED_PROXIES', '172.18.0.0/16'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Demo Account Password
     |--------------------------------------------------------------------------
     |
