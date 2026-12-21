@@ -27,7 +27,7 @@ if [ "${RUN_MIGRATIONS:-true}" = "true" ]; then
 fi
 
 if [ "${RUN_SEED:-false}" = "true" ]; then
-    php artisan db:seed --force
+    php artisan db:seed --class=UserSeeder --force
 fi
 
 exec "$@"
