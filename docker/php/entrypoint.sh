@@ -27,7 +27,10 @@ if [ "${RUN_MIGRATIONS:-true}" = "true" ]; then
 fi
 
 if [ "${RUN_SEED:-false}" = "true" ]; then
+    echo "Running UserSeeder only to update demo accounts..."
     php artisan db:seed --class=UserSeeder --force
+else
+    echo "RUN_SEED is not true; skipping demo account seeding."
 fi
 
 exec "$@"
