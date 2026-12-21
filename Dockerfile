@@ -79,3 +79,23 @@ COPY public /var/www/html/public
 COPY --from=assets /app/public/build /var/www/html/public/build
 
 EXPOSE 80
+
+# Single-container deployment for Render: PHP-FPM + Nginx
+FROM app AS render
+
+RUN apk add --no-cache nginx supervisor \
+    && rm -f /etc/nginx/http.d/default.conf
+
+COPY docker/nginx/forwarded-headers.conf /etc/nginx/forwarded-headers.conf
+COPY docker/nginx/default.conf /etc/nginx/http.d/default.conf
+COPY docker/render/supervisord.conf /etc/supervisord.conf
+
+RUN sed -i \
+    -e 's/listen 80;/listen 10000;/g' \
+    -e 's/fastcgi_pass app:9000;/fastcgi_pass 127.0.0.1:9000;/g' \
+    /etc/nginx/http.d/default.conf \
+    && nginx -t
+
+EXPOSE 10000
+
+CMD ["supervisord", "-n", "-c", "/etc/supervisord.conf"]
